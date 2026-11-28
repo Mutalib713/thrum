@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Thrum ad storyboard</title>
+<style>
+  @font-face { font-family: Brand; src: url("../../app/src/main/res/font/space_grotesk.ttf"); }
+  @font-face { font-family: Plex; src: url("../../app/src/main/res/font/plex_sans_regular.ttf"); }
+  * { box-sizing: border-box; } html, body { margin: 0; background: #0B0B0A; color: #EFEFEA; font-family: Plex, system-ui, sans-serif; }
+  .board { width: 1920px; padding: 40px 34px; }
+  h1 { margin: 0 0 6px; font: 600 42px Brand; letter-spacing: -1.2px; } h1 span { color: #8a8a84; font-weight: 400; }
+  .sub { font-size: 18px; color: #b9b9b1; margin-bottom: 28px; max-width: 1780px; line-height: 1.45; }
+  .grid { display: grid; grid-template-columns: repeat(4, 440px); gap: 34px 28px; }
+  .cell { display: flex; gap: 14px; }
+  .frame { position: relative; flex: none; width: 180px; height: 320px; border-radius: 14px; overflow: hidden; background: #1C1C1A; border: 1px solid #2e2e2b; }
+  .frame canvas { position: absolute; inset: 0; }
+  .num { position: absolute; left: 8px; top: 8px; width: 30px; height: 30px; border-radius: 50%; background: #EFEFEA; color: #000; font: 700 16px Brand; display: flex; align-items: center; justify-content: center; z-index: 3; }
+  .hl { position: absolute; left: 10px; right: 10px; text-align: center; font: 600 17px/1.1 Brand; letter-spacing: -0.5px; z-index: 2; }
+  .txt { font-size: 13px; }
+  .t { color: #7d7d77; } .b { font: 600 17px Brand; margin: 2px 0 4px; color: #EFEFEA; }
+  .vo { margin-top: 6px; color: #8BA5FD; line-height: 1.4; } .d { color: #b9b9b1; line-height: 1.45; margin-top: 4px; }
+  .mv { margin-top: 6px; color: #F5D04E; line-height: 1.4; } .tr { margin-top: 6px; color: #1FE39A; line-height: 1.4; }
+  .foot { margin-top: 30px; font-size: 15px; color: #b9b9b1; line-height: 1.6; max-width: 1780px; }
+  .foot b { color: #EFEFEA; }
+</style></head><body>
+<div class="board"><h1>Thrum <span>· 30-second ad · storyboard v1 (vertical 9:16)</span></h1>
+  <div class="sub">One journey: a beat becomes something you feel, then the three things Thrum does (calls, music, videos), then "make it yours", then the privacy promise, then the logo. Dark field, your yellow, the dotted wave, everything moving on the beat. Every shot turns into the next; no cuts or fades between shots. Blue = voiceover, yellow = what moves, green = how it becomes the next shot.</div>
+  <div class="grid" id="g"></div>
+  <div class="foot">
+    <b>Landscape 16:9:</b> the same 8 shots, re-laid out after the vertical one is approved (subject centred, headline to the side instead of above).<br>
+    <b>Sound:</b> a beat-driven music bed, with every pill pulse and dot landing on a hit. The voiceover is either your own recording or an ElevenLabs voice (uses your credits). That's decided after the picture is approved.<br>
+    <b>Every claim is true today:</b> calls vibrate to your song's beat, music and videos play with their beat, styles and feel are yours to pick, and nothing leaves the phone (Thrum has no internet permission). The end card says it needs a phone whose motor can change strength (Sacred Rule 2), and "Coming soon to Android", because it isn't on the Play Store yet.<br>
+    <b>Screens:</b> Thrum's real player, Home and Bars styles, rebuilt as sharp vector drawings from screenshots, with neutral test song names and no personal details.
+  </div>
+</div>
+<script>
+const A = '#D8C513', INK = '#EFEFEA';
+// [time, title, headline, headline y, VO, what we see, motion, transition, draw(ctx)]
+const S = [
+  ['0.0–3.0s', 'A beat', '', 0, '“Your phone can play more than sound.”',
+   'Black screen. Thrum\'s five pills pulse on a kick drum, the middle one yellow.',
+   'Each pill swells on every hit, the middle first; a soft yellow glow breathes behind them. Slow push in.',
+   'On the last hit the pills squash 8% and burst into dots.', (c) => { glow(c, 90, 150, 0.25); pills(c, 90, 160, 1, [0.4, 0.7, 1, 0.7, 0.4]); }],
+  ['3.0–6.5s', 'Burst into the wave', 'Hear it.<br>Feel it.', 34, '“Thrum turns it into something you can feel.”',
+   'The pills burst into hundreds of dots that fly down and settle into the golden dotted wave, as in the app\'s opening.',
+   'Dots sweep left to right; the headline fades up word by word from blurred to sharp. The wave ripples on the beat.',
+   'The dots on the wave\'s crest gather into a hollow yellow ring at the centre.', (c) => { sky(c); dune(c); }],
+  ['6.5–11.0s', 'Calls', 'Feel your calls.', 34, '“When someone calls, your phone vibrates to the beat of your song.”',
+   'The hollow ring sits at centre; dotted rings ripple out from it like a phone ringing. An "Incoming call · Your song" card rises under it with the pills pulsing.',
+   'Rings pulse outward on each beat; the card eases up from below and settles; slow push.',
+   'The ring shrinks into the yellow play button of Thrum\'s player.', (c) => { rings(c, 90, 140); ring(c, 90, 140, 20); card(c, 20, 215, 140, 34); }],
+  ['11.0–16.0s', 'Music', 'Feel every beat.', 34, '“Play the music on your phone, and feel every beat, first second to last.”',
+   'Thrum\'s real player (rebuilt): the song card with the pills, the time line, the yellow pause button.',
+   'The pills pulse on the music\'s beat; the time line moves; camera drifts slowly up the screen.',
+   'The song card turns into a 16:9 video frame.', (c) => { player(c); }],
+  ['16.0–19.5s', 'Videos', 'Videos too.', 34, '“Videos too.”',
+   'A video frame (a simple drawn scene, no real footage) with its sound wave running under it, and the pills feeling it.',
+   'The wave under the frame scrolls; pills pulse on its hits.',
+   'The frame splits into a grid of tiles: Thrum\'s 14 Bars styles.', (c) => { video(c); }],
+  ['19.5–23.5s', 'Make it yours', 'Make it yours.', 34, '“Pick how it looks, and how it feels.”',
+   'A grid of the Bars styles (Pills, Moon, Tape, Glow…) all moving on the same beat; below them Crisp · Full · Strong.',
+   'Tiles arrive from the edges and pulse together; the selection outline slides to Pills; "Crisp" highlights.',
+   'The tiles shrink inward into the outline of a phone.', (c) => { tiles(c); }],
+  ['23.5–26.5s', 'On your phone', 'Nothing leaves<br>your phone.', 34, '“And it all stays on your phone.”',
+   'A phone outline drawn in dots, the pills inside it, calm.',
+   'The phone outline\'s dots settle; one slow beat inside; a gentle push.',
+   'The phone outline collapses into the pills mark of the end card.', (c) => { phone(c); pills(c, 90, 175, 0.45, [0.5, 0.7, 1, 0.7, 0.5]); }],
+  ['26.5–30.0s', 'End card', '', 0, '“Thrum. Coming soon to Android.”',
+   'Centred lockup: pills + THRUM; under it "Coming soon to Android." and, small, "Needs a phone whose vibration motor can change strength."',
+   'A light sweep crosses the wordmark as it lands; pills give one last pulse; no camera drift.',
+   'Holds to the end.', (c) => { glow(c, 90, 150, 0.15); pills(c, 40, 150, 0.33, [0.5, 0.75, 1, 0.75, 0.5]); word(c); }],
+];
+
+function sky(c) { const g = c.createLinearGradient(0, 0, 0, 230); g.addColorStop(0, '#000'); g.addColorStop(0.7, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, 180, 230); }
+function dune(c) {
+  const W = 180, H = 320 * 0.66, rows = 36, cols = 54;
+  for (let j = 0; j < rows; j++) { const v = j / (rows - 1); const base = H * (0.606 + 0.326 * Math.pow(v, 1.1)); const st = H * (0.265 * Math.pow(1 - v, 1.4) + 0.03); const ce = 0.5 + 0.06 * v;
+    for (let i = 0; i < cols; i++) { const u = i / (cols - 1); const x = W / 2 + (u - 0.5) * W * (1 + 0.25 * v); const r = 1 / (1 + Math.exp(-(u - ce) / 0.055)); const y = base - st * r;
+      const face = r * (1 - r) * 4; const near = v > 0.72 ? Math.max(0, 1 - (v - 0.72) / 0.28) : 1; c.fillStyle = `rgba(216,197,19,${(0.5 + 0.45 * (1 - v * 0.5)) * (0.5 + 0.5 * face) * near})`; c.beginPath(); c.arc(x, y + 40, 0.6 + 0.4 * v, 0, 7); c.fill(); } }
+}
+function glow(c, x, y, a) { const g = c.createRadialGradient(x, y, 0, x, y, 130); g.addColorStop(0, `rgba(216,197,19,${a})`); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, 180, 320); }
+function pills(c, cx, cy, s, sc) { const bw = 13 * s * 1.6, gap = 8 * s * 1.6, maxH = 70 * s * 1.6, tot = bw * 5 + gap * 4;
+  sc.forEach((k, i) => { const h = bw + k * (maxH - bw); c.fillStyle = i === 2 ? A : INK; c.beginPath(); c.roundRect(cx - tot / 2 + i * (bw + gap), cy - h / 2, bw, h, bw / 2); c.fill(); }); }
+function ring(c, x, y, r) { c.strokeStyle = A; c.lineWidth = 5; c.beginPath(); c.arc(x, y, r, 0, 7); c.stroke(); }
+function rings(c, x, y) { for (let k = 0; k < 8; k++) { const r = 30 + k * 11, n = Math.round(r * 0.9); for (let i = 0; i < n; i++) { const a = i / n * 7; c.fillStyle = `rgba(216,197,19,${0.7 - k * 0.08})`; c.beginPath(); c.arc(x + Math.cos(a) * r, y + Math.sin(a) * r, 0.9, 0, 7); c.fill(); } } }
+function card(c, x, y, w, h) { c.fillStyle = '#2a2a27'; c.beginPath(); c.roundRect(x, y, w, h, 9); c.fill(); c.fillStyle = 'rgba(216,197,19,.25)'; c.beginPath(); c.arc(x + 15, y + 17, 9, 0, 7); c.fill();
+  c.fillStyle = INK; c.font = '600 8px Brand'; c.fillText('Incoming call', x + 30, y + 15); c.fillStyle = '#A8A8A1'; c.font = '7px Plex'; c.fillText('Your song · on the motor', x + 30, y + 25); pills(c, x + w - 18, y + 17, 0.13, [0.5, 0.8, 1, 0.8, 0.5]); }
+function player(c) { c.fillStyle = INK; c.font = '600 12px Brand'; c.fillText('A Long Groove', 16, 92); c.fillStyle = '#A8A8A1'; c.font = '7px Plex'; c.fillText('Thrum Test · Music', 16, 103);
+  c.fillStyle = '#2a2a27'; c.beginPath(); c.roundRect(14, 112, 152, 88, 10); c.fill(); pills(c, 90, 156, 0.42, [0.6, 0.85, 1, 0.85, 0.6]);
+  c.fillStyle = '#3A3A36'; c.fillRect(16, 212, 148, 2); c.fillStyle = A; c.fillRect(16, 212, 50, 2); c.beginPath(); c.arc(90, 245, 17, 0, 7); c.fill(); c.fillStyle = '#1C1C1A'; c.fillRect(84, 237, 4, 16); c.fillRect(92, 237, 4, 16); }
+function video(c) { const g = c.createLinearGradient(0, 100, 0, 190); g.addColorStop(0, '#3a3a5a'); g.addColorStop(1, '#5a4a3a'); c.fillStyle = g; c.beginPath(); c.roundRect(14, 105, 152, 86, 10); c.fill();
+  c.fillStyle = 'rgba(239,239,234,.85)'; c.beginPath(); c.moveTo(80, 135); c.lineTo(80, 161); c.lineTo(102, 148); c.fill();
+  for (let i = 0; i < 48; i++) { const h = 3 + Math.abs(Math.sin(i * 0.7) * 14 * Math.sin(i * 0.23)); c.fillStyle = i % 9 === 0 ? A : '#A8A8A1'; c.fillRect(16 + i * 3.1, 215 - h / 2, 1.6, h); }
+  pills(c, 90, 262, 0.25, [0.5, 0.8, 1, 0.8, 0.5]); }
+function tiles(c) { const names = ['Tape', 'Pills', 'Dots', 'Moon', 'Glow', 'Rise', 'Meter', 'Heart', 'Cups']; names.forEach((n, i) => { const x = 14 + (i % 3) * 52, y = 76 + Math.floor(i / 3) * 58;
+    c.fillStyle = '#2a2a27'; c.beginPath(); c.roundRect(x, y, 48, 52, 8); c.fill(); if (n === 'Pills') { c.strokeStyle = A; c.lineWidth = 2; c.stroke(); }
+    pills(c, x + 24, y + 22, 0.13, [0.5, 0.8, 1, 0.8, 0.5]); c.fillStyle = '#A8A8A1'; c.font = '7px Plex'; c.textAlign = 'center'; c.fillText(n, x + 24, y + 46); c.textAlign = 'left'; });
+  ['Crisp', 'Full', 'Strong'].forEach((n, i) => { c.fillStyle = i === 0 ? A : '#2a2a27'; c.beginPath(); c.roundRect(18 + i * 50, 262, 44, 20, 10); c.fill(); c.fillStyle = i === 0 ? '#1C1C1A' : INK; c.font = '600 8px Brand'; c.textAlign = 'center'; c.fillText(n, 40 + i * 50, 275); c.textAlign = 'left'; }); }
+function phone(c) { const x = 52, y = 90, w = 76, h = 160, r = 14; const per = 2 * (w + h), n = 120;
+  for (let i = 0; i < n; i++) { let d = i / n * per, px, py; if (d < w) { px = x + d; py = y; } else if ((d -= w) < h) { px = x + w; py = y + d; } else if ((d -= h) < w) { px = x + w - d; py = y + h; } else { d -= w; px = x; py = y + h - d; }
+    c.fillStyle = A; c.beginPath(); c.arc(px, py, 1.3, 0, 7); c.fill(); } }
+function word(c) { c.fillStyle = A; c.font = '700 26px Brand'; c.fillText('THRUM', 70, 160); c.fillStyle = INK; c.font = '600 10px Brand'; c.textAlign = 'center'; c.fillText('Coming soon to Android.', 90, 196);
+  c.fillStyle = '#8a8a84'; c.font = '6.5px Plex'; c.fillText('Needs a phone whose vibration motor can', 90, 290); c.fillText('change strength.', 90, 299); c.textAlign = 'left'; }
+
+document.getElementById('g').innerHTML = S.map(([t, b, hl, hy, vo, d, mv, tr], i) => `<div class="cell"><div class="frame"><div class="num">${i + 1}</div><canvas id="c${i}" width="360" height="640" style="width:180px;height:320px"></canvas>${hl ? `<div class="hl" style="top:${hy}px">${hl}</div>` : ''}</div>
+  <div class="txt"><div class="t">${t}</div><div class="b">${b}</div><div class="vo">${vo}</div><div class="d">${d}</div><div class="mv">${mv}</div><div class="tr">→ ${tr}</div></div></div>`).join('');
+document.fonts.ready.then(() => S.forEach((s, i) => { const c = document.getElementById('c' + i).getContext('2d'); c.scale(2, 2); s[8](c); }));
+</script></body></html>

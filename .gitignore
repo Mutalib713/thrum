@@ -34,3 +34,7 @@ build-truststore.p12
 
 # Python bytecode from tools/measure
 __pycache__/
+
+# Ad renders are big; keep only the sources in git
+marketing/ad/out/
+marketing/ad/*.mp4
