@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Thrum ad · vertical · v3</title>
+<style>
+  @font-face { font-family: Brand; src: url("../../app/src/main/res/font/space_grotesk.ttf"); }
+  @font-face { font-family: Plex; src: url("../../app/src/main/res/font/plex_sans_regular.ttf"); }
+  html,body{margin:0;background:#000;height:100%} body{display:flex;align-items:center;justify-content:center}
+  canvas{height:min(100vh,calc(100vw*16/9));aspect-ratio:9/16;display:block}
+</style></head><body><canvas id="c"></canvas>
+<script src="gl3d.js"></script>
+<script>
+// Thrum · vertical ad · storyboard v3 (approved 2026-11-28): nine shots, ~37 s, version A (Thrum yellow).
+// A held phone floats and turns in 3D; its screens morph into each other, and every shot's colour floods out of
+// the element that becomes the next one. Page contract (saas-animation): canvas #c, renderAt(t), TOTAL, ready,
+// EVENTS, ?t= for a still, ?scale=2 for 4K.
+
+// ---- Every beat time, in one place ------------------------------------------------------------------
+const B = {
+  s1: 0.0, pushIn: 2.6, phoneOut: 3.0,   // 1 · "Ever feel like your phone only knows one buzz?"
+  s2: 3.5,                               // 2 · Meet Thrum: the opening burst on screen
+  s3: 8.0,                               // 3 · an audio file and a video become your ringtone
+  s4: 13.0,                              // 4 · calls: the bell's ring floods dark
+  s5: 17.5,                              // 5 · the phone's own songs: list, tap, player
+  s6: 23.0,                              // 6 · videos: the album card becomes the video
+  s7: 26.0,                              // 7 · make it yours: the styles fly out
+  s8: 30.0,                              // 8 · nothing leaves your phone
+  s9: 33.0,                              // 9 · end card
+  END: 37.0,
+};
+const BEAT = 0.5;
+
+const YEL = '#D8C513', DARK = '#1C1C1A', INK = '#EFEFEA', CARD = '#242422', LIGHT = '#EFEFEA', GREY = '#A8A8A1';
+const W = 1080, H = 1920, q = new URLSearchParams(location.search), SCALE = parseFloat(q.get('scale') || '1');
+const cv = document.getElementById('c'); cv.width = W * SCALE; cv.height = H * SCALE; const MAIN = cv.getContext('2d'); let ctx = MAIN;
+const mk = () => { const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; return c; };
+const TMP = mk(), ACC = mk(), S3 = GL3D.create(W * SCALE, H * SCALE);
+const clamp01 = v => Math.max(0, Math.min(1, v)), lerp = (a, b, k) => a + (b - a) * k, prog = (t, a, b) => clamp01((t - a) / (b - a));
+const outExpo = k => (k = clamp01(k)) >= 1 ? 1 : 1 - Math.pow(2, -10 * k), inOutCubic = k => { k = clamp01(k); return k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; };
+const outCubic = k => 1 - Math.pow(1 - clamp01(k), 3), inCubic = k => Math.pow(clamp01(k), 3), sine = k => 0.5 - 0.5 * Math.cos(Math.PI * clamp01(k));
+const beat = t => Math.exp(-((t % BEAT + BEAT) % BEAT) * 9);
+const TS = 2;
+function panel(w, h, pad, draw, ts = TS) {
+  const c = document.createElement('canvas'); c.width = (w + pad * 2) * ts; c.height = (h + pad * 2) * ts; const p = { c, w: w + pad * 2, h: h + pad * 2, tex: null, key: null };
+  p.redraw = (...a) => { const key = JSON.stringify(a); if (key === p.key && p.tex) return p; p.key = key; const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height);
+    g.setTransform(ts, 0, 0, ts, pad * ts, pad * ts); const keep = ctx; ctx = g; draw(...a); ctx = keep; if (p.tex) p.tex.update(); else p.tex = S3.texture(c); return p; };
+  return p;
+}
+const img = (src) => { const i = new Image(); i.src = src; return new Promise(r => { i.onload = () => r(i); i.onerror = () => r(null); }); };
+const IM = {};
+
+// ---- The hand (designed in hand.html; Open Peeps style). Phone-local frame 1000 x 2000, phone centred at (500, 800). ----
+const HAND_BACK = `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="2000" viewBox="0 0 1000 2000">
+  <path d="M330 1500 C 360 1660, 420 1840, 470 2000 L 1000 2000 L 1000 1600 C 930 1560, 870 1520, 820 1470 Z" fill="#1C1C1A"/>
+  <g fill="#fff"><ellipse cx="560" cy="1760" rx="17" ry="6" transform="rotate(30 560 1760)"/><ellipse cx="700" cy="1660" rx="17" ry="6" transform="rotate(-20 700 1660)"/>
+  <ellipse cx="820" cy="1790" rx="17" ry="6" transform="rotate(50 820 1790)"/><ellipse cx="640" cy="1910" rx="17" ry="6" transform="rotate(10 640 1910)"/><ellipse cx="920" cy="1690" rx="17" ry="6" transform="rotate(-40 920 1690)"/></g>
+  <path d="M205 1150 C 185 1260, 210 1400, 330 1500 C 470 1590, 690 1560, 820 1470 C 900 1400, 905 1290, 880 1150 C 870 1080, 860 1000, 850 900 L 300 1000 Z" fill="#fff" stroke="#1C1C1A" stroke-width="16" stroke-linejoin="round"/>
+  <path d="M420 1500 C 520 1530, 640 1525, 740 1480" fill="none" stroke="#1C1C1A" stroke-width="9" stroke-linecap="round"/>
+  <path d="M800 830 C 900 830, 925 900, 925 1020 C 925 1140, 910 1230, 880 1270 L 800 1270 Z" fill="#fff"/>
+  <path d="M840 790 C 900 800, 925 900, 925 1020 C 925 1140, 910 1230, 880 1270" fill="none" stroke="#1C1C1A" stroke-width="16" stroke-linecap="round"/></svg>`;
+const HAND_FRONT = `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="2000" viewBox="0 0 1000 2000">
+  <g fill="#fff" stroke="#1C1C1A" stroke-width="16" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M880 1150 L 728 1160 C 690 1163, 676 1200, 690 1222 C 702 1242, 724 1248, 750 1246 L 880 1238"/>
+  <path d="M890 1038 L 722 1046 C 684 1049, 670 1086, 684 1108 C 696 1128, 718 1134, 744 1132 L 890 1126"/>
+  <path d="M890 928 L 730 934 C 694 937, 681 972, 694 993 C 706 1012, 726 1018, 750 1016 L 890 1012"/>
+  <path d="M880 826 L 744 830 C 712 833, 700 864, 711 883 C 721 900, 739 905, 760 903 L 880 898"/>
+  <g fill="none" stroke-width="9"><path d="M772 1170 C 778 1200, 778 1220, 772 1240"/><path d="M768 1056 C 774 1086, 774 1106, 768 1126"/><path d="M772 944 C 777 972, 777 992, 772 1010"/><path d="M780 838 C 784 862, 784 880, 780 896"/></g>
+  <path d="M215 1260 C 190 1150, 205 1020, 250 960 C 282 918, 334 920, 350 962 C 364 1000, 350 1060, 330 1110 C 312 1160, 300 1210, 306 1270"/>
+  <path d="M262 990 C 282 972, 312 972, 326 990" fill="none" stroke-width="9"/></g></svg>`;
+const svgUrl = s => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s);
+
+// ---- The phone --------------------------------------------------------------------------------------------
+const PW = 520, PH = 1100, SW = 494, SH = 1072;
+const T = {};
+function build() {
+  T.body = panel(PW, PH, 0, () => { const g = ctx.createLinearGradient(0, 0, PW, PH); g.addColorStop(0, '#2c2c2a'); g.addColorStop(0.5, '#111110'); g.addColorStop(1, '#262624');
+    ctx.beginPath(); ctx.roundRect(0, 0, PW, PH, 74); ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#4a4a46'; ctx.stroke(); }).redraw();
+  T.edge = panel(PW, PH, 0, () => { ctx.beginPath(); ctx.roundRect(0, 0, PW, PH, 74); ctx.fillStyle = '#3d3d39'; ctx.fill(); }).redraw();
+  T.island = panel(26, 26, 2, () => { ctx.beginPath(); ctx.arc(13, 13, 13, 0, 7); ctx.fillStyle = '#000'; ctx.fill(); ctx.beginPath(); ctx.arc(15, 11, 3.5, 0, 7); ctx.fillStyle = '#1b2a3a'; ctx.fill(); }).redraw();
+  T.screen = panel(SW, SH, 0, (key, t) => drawScreen(t));
+  T.handBack = panel(1000, 2000, 0, () => ctx.drawImage(IM.handBack, 0, 0, 1000, 2000), 1).redraw();
+  T.handFront = panel(1000, 2000, 0, () => ctx.drawImage(IM.handFront, 0, 0, 1000, 2000), 1).redraw();
+}
+function toWorld(lp, ph) {
+  let [x, y, z] = [lp[0] * ph.s, lp[1] * ph.s, (lp[2] || 0) * ph.s];
+  const [rx, ry, rz] = ph.rot;
+  let c = Math.cos(rz), s = Math.sin(rz); [x, y] = [x * c - y * s, x * s + y * c];
+  c = Math.cos(rx); s = Math.sin(rx); [y, z] = [y * c - z * s, y * s + z * c];
+  c = Math.cos(ry); s = Math.sin(ry); [x, z] = [x * c + z * s, -x * s + z * c];
+  return [x + ph.pos[0], y + ph.pos[1], z + ph.pos[2]];
+}
+const proj = (lp, ph, cam) => { const p = S3.project(toWorld(lp, ph), cam); return [p[0] / SCALE, p[1] / SCALE]; };
+const scr = (sx, sy) => [sx - SW / 2, SH / 2 - sy, 1];
+const worldOfScreen = (px, py) => [px - W / 2, H / 2 - py, 0];
+
+function phonePanels(ph, t, hand) {
+  if (ph.alpha <= 0.002) return [];
+  T.screen.redraw('s', Math.round(t * 50) / 50);
+  const list = [];
+  for (let i = 12; i >= 1; i--) list.push({ tex: T.edge.tex, w: PW, h: PH, pos: toWorld([0, 0, -i * 2.2], ph), rot: ph.rot, scale: ph.s, alpha: ph.alpha, light: 0.75 + i * 0.01 });
+  list.push({ tex: T.body.tex, w: PW, h: PH, pos: toWorld([0, 0, 0], ph), rot: ph.rot, scale: ph.s, alpha: ph.alpha });
+  list.push({ tex: T.screen.tex, w: SW, h: SH, pos: toWorld([0, 0, 1], ph), rot: ph.rot, scale: ph.s, alpha: ph.alpha, bias: 8, sheen: 0.07, sheenPos: 0.2 + ph.rot[1] * 1.4 });
+  list.push({ tex: T.island.tex, w: 30, h: 30, pos: toWorld([0, SH / 2 - 34, 2], ph), rot: ph.rot, scale: ph.s, alpha: ph.alpha, bias: 400 });
+  if (hand > 0.01) {
+    const slide = (1 - hand) * 1500;
+    list.push({ tex: T.handBack.tex, w: 1000, h: 2000, pos: toWorld([0, -480 - slide, -40], ph), rot: ph.rot, scale: ph.s, alpha: ph.alpha, bias: -60 });
+    list.push({ tex: T.handFront.tex, w: 1000, h: 2000, pos: toWorld([0, -480 - slide, 4], ph), rot: ph.rot, scale: ph.s, alpha: ph.alpha, bias: 600 });
+  }
+  return list;
+}
+function phoneAt(t) {
+  const yaw = lerp(-0.4, 0.32, sine(prog(t, B.phoneOut, B.s9)));
+  const g = outCubic(prog(t, B.phoneOut, B.s2 + 0.4)), from = worldOfScreen(ILL.phoneX(t), ILL.phoneY(t));
+  let pos = [lerp(from[0], 0, g), lerp(from[1], -60, g), 0], s = lerp(ILL.phoneH(t) / PH, 1, g), rz = lerp(-0.43, -0.05, g), alpha = t < B.phoneOut ? 0 : 1;
+  rz += 0.05 * sine(prog(t, B.s2, B.s3));
+  if (t > B.s4 + 0.6 && t < B.s5) rz += Math.sin(t * 90) * beat(t) * 0.006;
+  pos[0] += lerp(0, -70, inOutCubic(prog(t, B.s5 + 2.6, B.s5 + 3.6))) * (1 - inOutCubic(prog(t, B.s6, B.s6 + 0.9)));
+  rz -= Math.PI / 2 * inOutCubic(prog(t, B.s6, B.s6 + 0.9)) * (1 - inOutCubic(prog(t, B.s7 - 0.2, B.s7 + 0.7)));
+  s *= lerp(1, 0.74, inOutCubic(prog(t, B.s7, B.s7 + 0.9)));
+  s *= lerp(1, 0.8, inOutCubic(prog(t, B.s8, B.s8 + 1.6)));
+  pos[1] += lerp(0, -110, inOutCubic(prog(t, B.s8, B.s8 + 1.6)));
+  pos[0] += lerp(0, 150, inOutCubic(prog(t, B.s8, B.s8 + 1.6))) * (1 - inOutCubic(prog(t, B.s9, B.s9 + 0.8)));
+  alpha *= 1 - sine(prog(t, B.s9 + 0.15, B.s9 + 1.0));
+  s *= lerp(1, 0.85, sine(prog(t, B.s9, B.s9 + 1.0)));
+  return { pos, rot: [0, yaw, rz], s, alpha };
+}
+const camera = () => ({ eye: [0, 0, 2788], target: [0, 0, 0], fov: 38, focus: 2788, aperture: 0.15 });
+function handAt(t) {
+  const a = outCubic(prog(t, B.s2 - 0.1, B.s2 + 0.8)) * (1 - inOutCubic(prog(t, B.s6 - 0.3, B.s6 + 0.3)));
+  const b = outCubic(prog(t, B.s7 + 0.5, B.s7 + 1.3)) * (1 - inOutCubic(prog(t, B.s9 - 0.2, B.s9 + 0.4)));
+  return t < B.s7 ? a : b;
+}
+
+// ---- Drawing helpers --------------------------------------------------------------------------------------------
+function pillRects(cx, cy, s, lv) { const sc = [0.5, 0.78, 1, 0.78, 0.5], bw = 26 * s, gap = 16 * s, maxH = 112 * s, tot = bw * 5 + gap * 4;
+  return sc.map((k, i) => { const h = bw + lv(i) * k * (maxH - bw); return { x: cx - tot / 2 + i * (bw + gap), y: cy - h / 2, w: bw, h, i }; }); }
+function drawPills(rs, mid = YEL, other = INK) { rs.forEach(r => { ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, r.w / 2); ctx.fillStyle = r.i === 2 ? mid : other; ctx.fill(); }); }
+const pulse = (t) => (i) => 0.2 + 0.8 * beat(t + i * 0.045);
+function text(s, x, y, font, color, align = 'left') { ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = 'alphabetic'; ctx.fillText(s, x, y); ctx.textAlign = 'left'; }
+function statusBar() { text('9:41', 30, 40, '600 20px Plex', INK); ctx.fillStyle = INK; ctx.fillRect(SW - 70, 26, 36, 16); ctx.fillRect(SW - 32, 31, 3, 6); }
+function icon(name, x, y, s, color) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s / 24, s / 24); ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath();
+  if (name === 'bell') { ctx.moveTo(6, 8); ctx.bezierCurveTo(6, 4, 9, 2, 12, 2); ctx.bezierCurveTo(15, 2, 18, 4, 18, 8); ctx.lineTo(18, 13); ctx.lineTo(20, 17); ctx.lineTo(4, 17); ctx.lineTo(6, 13); ctx.closePath(); ctx.moveTo(10, 20); ctx.lineTo(14, 20); }
+  if (name === 'music') { ctx.moveTo(9, 18); ctx.lineTo(9, 5); ctx.lineTo(21, 3); ctx.lineTo(21, 16); ctx.moveTo(9, 18); ctx.arc(6, 18, 3, 0, 7); ctx.moveTo(21, 16); ctx.arc(18, 16, 3, 0, 7); }
+  if (name === 'video') { ctx.roundRect(2, 5, 14, 14, 2); ctx.moveTo(22, 8); ctx.lineTo(16, 12); ctx.lineTo(22, 16); ctx.closePath(); }
+  if (name === 'home') { ctx.moveTo(3, 10); ctx.lineTo(12, 3); ctx.lineTo(21, 10); ctx.lineTo(21, 21); ctx.lineTo(3, 21); ctx.closePath(); }
+  if (name === 'layers') { ctx.moveTo(12, 2); ctx.lineTo(22, 7); ctx.lineTo(12, 12); ctx.lineTo(2, 7); ctx.closePath(); ctx.moveTo(2, 12); ctx.lineTo(12, 17); ctx.lineTo(22, 12); ctx.moveTo(2, 17); ctx.lineTo(12, 22); ctx.lineTo(22, 17); }
+  if (name === 'gear') { ctx.arc(12, 12, 3, 0, 7); ctx.moveTo(19, 12); ctx.arc(12, 12, 7, 0, 7); }
+  if (name === 'tune') { ctx.moveTo(4, 7); ctx.lineTo(20, 7); ctx.moveTo(4, 17); ctx.lineTo(20, 17); ctx.moveTo(9, 4); ctx.lineTo(9, 10); ctx.moveTo(15, 14); ctx.lineTo(15, 20); }
+  if (name === 'share') { ctx.arc(18, 5, 3, 0, 7); ctx.moveTo(9, 12); ctx.arc(6, 12, 3, 0, 7); ctx.moveTo(21, 19); ctx.arc(18, 19, 3, 0, 7); ctx.moveTo(8.6, 13.5); ctx.lineTo(15.4, 17.5); ctx.moveTo(15.4, 6.5); ctx.lineTo(8.6, 10.5); }
+  if (name === 'more') { ctx.arc(12, 5, 1.4, 0, 7); ctx.moveTo(13.4, 12); ctx.arc(12, 12, 1.4, 0, 7); ctx.moveTo(13.4, 19); ctx.arc(12, 19, 1.4, 0, 7); ctx.fill(); }
+  if (name !== 'more') ctx.stroke(); ctx.restore();
+}
+function navBar(active) {
+  ctx.fillStyle = '#20201e'; ctx.fillRect(0, SH - 118, SW, 118);
+  [['home', 'Home'], ['layers', 'My Haptics'], ['music', 'Music'], ['gear', 'Settings']].forEach(([ic, n], i) => { const x = SW / 8 + i * SW / 4, on = n === active;
+    if (on) { ctx.fillStyle = 'rgba(216,197,19,.18)'; ctx.beginPath(); ctx.roundRect(x - 34, SH - 104, 68, 36, 18); ctx.fill(); }
+    icon(ic, x - 13, SH - 99, 26, on ? YEL : GREY); text(n, x, SH - 44, '16px Plex', on ? YEL : GREY, 'center'); });
+}
+function row(y, ic, name, sub, scoreT, fade = 1) {
+  ctx.save(); ctx.globalAlpha *= fade; ctx.fillStyle = CARD; ctx.beginPath(); ctx.roundRect(22, y, SW - 44, 96, 20); ctx.fill();
+  ctx.fillStyle = '#2f2f2c'; ctx.beginPath(); ctx.roundRect(36, y + 14, 68, 68, 14); ctx.fill();
+  drawPills(pillRects(70, y + 48, 0.24, scoreT == null ? () => 0.55 : pulse(scoreT)));
+  text(name, 122, y + 44, '600 24px Brand', INK); text(sub, 122, y + 74, '19px Plex', GREY); icon('more', SW - 70, y + 34, 26, GREY); ctx.restore();
+}
+
+// ---- The screens, and how each morphs into the next -------------------------------------------------------------------
+const DUNE = (() => { const pts = [], rows = 34, cols = 52, w = SW, h = SH * 0.66, rnd = (n) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
+  for (let j = 0; j < rows; j++) { const v = j / (rows - 1), base = h * (0.606 + 0.326 * Math.pow(v, 1.1)), st = h * (0.265 * Math.pow(1 - v, 1.4) + 0.03), ce = 0.5 + 0.06 * v;
+    for (let i = 0; i < cols; i++) { const u = i / (cols - 1), r = 1 / (1 + Math.exp(-(u - ce) / 0.055)), face = r * (1 - r) * 4, near = v > 0.72 ? Math.max(0, 1 - (v - 0.72) / 0.28) : 1, n = j * cols + i;
+      pts.push({ x: w / 2 + (u - 0.5) * w * (1 + 0.25 * v), y: base - st * r, a: (0.5 + 0.45 * (1 - v * 0.5)) * (0.5 + 0.5 * face) * near, r: 1.1 + 0.7 * v, d: u * 0.35 + rnd(n + 3) * 0.15, sx: rnd(n), sy: rnd(n + 9), p: n % 5 }); } }
+  return pts; })();
+function screenOpen(k) {
+  const burst = prog(k, 0.9, 2.2), rs = pillRects(SW / 2, SH * 0.40, 1.15, (i) => burst > 0 ? 0.15 : beat(k + i * 0.045) * 0.9 + 0.1);
+  if (burst <= 0) { drawPills(rs); return; }
+  ctx.fillStyle = '#000'; ctx.globalAlpha = clamp01(burst * 1.5); ctx.fillRect(0, 0, SW, SH * 0.5); ctx.globalAlpha = 1;
+  for (const p of DUNE) { const qq = outCubic((burst - p.d) / 0.5), r = rs[p.p];
+    ctx.globalAlpha = lerp(1, p.a, qq); ctx.fillStyle = qq < 1 && p.p !== 2 ? INK : YEL; ctx.beginPath(); ctx.arc(lerp(r.x + p.sx * r.w, p.x, qq), lerp(r.y + p.sy * r.h, p.y, qq), lerp(2.4, p.r, qq), 0, 7); ctx.fill(); }
+  ctx.globalAlpha = clamp01((k - 2.2) / 0.5);
+  drawPills(pillRects(56, SH * 0.52, 0.27, () => 0.5)); text('THRUM', 92, SH * 0.52 + 9, '700 26px Brand', YEL);
+  text('Hear it.', 32, SH * 0.52 + 84, '600 58px Brand', INK); text('Feel it.', 32, SH * 0.52 + 146, '600 58px Brand', INK);
+  text('Thrum turns your calls, music and', 32, SH * 0.52 + 196, '22px Plex', '#D6D6CF'); text('videos into vibrations you can feel.', 32, SH * 0.52 + 226, '22px Plex', '#D6D6CF');
+  ctx.fillStyle = YEL; ctx.beginPath(); ctx.roundRect(SW - 262, SH - 116, 232, 70, 35); ctx.fill(); text('See how it works  ›', SW - 238, SH - 73, '600 22px Brand', DARK); text('Skip', 34, SH - 73, '22px Plex', GREY);
+  ctx.globalAlpha = 1;
+}
+const MH_ROWS = { audio: { y: 330, land: B.s3 + 1.5 }, video: { y: 442, land: B.s3 + 2.1 } };
+function screenMyHaptics(k) {
+  statusBar(); text('My Haptics', 32, 130, '600 46px Brand', INK); text('Made from your audio, videos and Thrum files', 32, 170, '19px Plex', GREY);
+  ['All', 'Audio', 'Video'].forEach((n, i) => { ctx.fillStyle = i === 0 ? YEL : '#2f2f2c'; ctx.beginPath(); ctx.roundRect(32 + i * 110, 200, 98, 44, 22); ctx.fill(); text(n, 81 + i * 110, 229, '600 19px Brand', i === 0 ? DARK : INK, 'center'); });
+  const t = B.s3 + k;
+  if (t >= MH_ROWS.audio.land) row(MH_ROWS.audio.y, 'music', 'Voice note', 'Audio · 0:20', null, outCubic(prog(t, MH_ROWS.audio.land, MH_ROWS.audio.land + 0.3)));
+  if (t >= MH_ROWS.video.land) row(MH_ROWS.video.y, 'video', 'Beach clip', 'Video · 0:34', null, outCubic(prog(t, MH_ROWS.video.land, MH_ROWS.video.land + 0.3)));
+  navBar('My Haptics');
+  const menu = outCubic(prog(t, B.s3 + 2.9, B.s3 + 3.4));
+  if (t > B.s3 + 2.6 && t < B.s3 + 3.0) { ctx.fillStyle = 'rgba(239,239,234,.18)'; ctx.beginPath(); ctx.arc(SW - 57, MH_ROWS.video.y + 47, 30 * prog(t, B.s3 + 2.6, B.s3 + 2.9), 0, 7); ctx.fill(); }
+  if (menu > 0) {
+    ctx.fillStyle = `rgba(0,0,0,${0.45 * menu})`; ctx.fillRect(0, 0, SW, SH);
+    const y0 = lerp(SH, SH - 420, menu); ctx.fillStyle = '#2a2a27'; ctx.beginPath(); ctx.roundRect(0, y0, SW, 440, [32, 32, 0, 0]); ctx.fill();
+    ctx.fillStyle = '#4a4a46'; ctx.beginPath(); ctx.roundRect(SW / 2 - 30, y0 + 14, 60, 6, 3); ctx.fill();
+    const hi = prog(t, B.s3 + 3.7, B.s3 + 4.0);
+    [['bell', 'Set as ringtone', 'Your phone rings with it and vibrates to it'], ['tune', 'Tune the feel', ''], ['share', 'Share', ''], ['more', 'Rename', '']].forEach(([ic, n, h], i) => { const y = y0 + 54 + i * 86;
+      if (i === 0 && hi > 0) { ctx.fillStyle = `rgba(216,197,19,${0.22 * hi})`; ctx.beginPath(); ctx.roundRect(14, y - 8, SW - 28, 82, 16); ctx.fill(); }
+      const bellKick = i === 0 ? 1 + 0.25 * beat(t) * hi : 1; ctx.save(); ctx.translate(48, y + 20); ctx.rotate(i === 0 ? Math.sin(t * 30) * 0.25 * hi : 0); ctx.scale(bellKick, bellKick); icon(ic, -15, -15, 30, i === 0 ? YEL : INK); ctx.restore();
+      text(n, 92, y + 30, '600 24px Brand', i === 0 ? YEL : INK); if (h) text(h, 92, y + 58, '18px Plex', GREY); });
+  }
+}
+const SONGS = [['A Long Groove', 'Your phone · 4:12'], ['Golden Hour', 'Your phone · 3:41'], ['Morning Run', 'Your phone · 2:58'], ['Night Drive', 'Your phone · 3:20'], ['Sunday Walk', 'Your phone · 4:05']];
+function screenMusic(t) {
+  statusBar(); text('Music', 32, 130, '600 46px Brand', INK);
+  ctx.fillStyle = '#2f2f2c'; ctx.beginPath(); ctx.roundRect(28, 160, SW - 56, 58, 14); ctx.fill(); text('Search your music', 66, 197, '20px Plex', GREY);
+  SONGS.forEach(([n, s], i) => { const y = 246 + i * 108, k = outCubic(prog(t, B.s5 + 0.5 + i * 0.08, B.s5 + 0.9 + i * 0.08)); ctx.save(); ctx.translate((1 - k) * 60, 0); row(y, 'music', n, s, null, k); ctx.restore(); });
+  navBar('Music');
+  const tap = prog(t, B.s5 + 1.8, B.s5 + 2.2); if (tap > 0 && tap < 1) { ctx.fillStyle = `rgba(239,239,234,${0.25 * (1 - tap)})`; ctx.beginPath(); ctx.arc(200, 294, 40 + tap * 220, 0, 7); ctx.fill(); }
+}
+function screenPlayer(t) {
+  ctx.drawImage(IM.player, 0, 0, SW, SH); ctx.fillStyle = CARD; ctx.fillRect(SW * 0.2, SH * 0.235, SW * 0.6, SH * 0.19);
+  drawPills(pillRects(SW / 2, SH * 0.326, 0.9, pulse(t)));
+}
+function videoScene(t, w, h) {
+  const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#26261f'); g.addColorStop(1, '#3b3a2c'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = YEL; ctx.beginPath(); ctx.arc(w * 0.72, h * 0.34, Math.min(w, h) * 0.12 + 10 * beat(t), 0, 7); ctx.fill();
+  ctx.fillStyle = '#4a4a3c'; ctx.beginPath(); ctx.moveTo(0, h * 0.78); for (let x = 0; x <= w; x += 20) ctx.lineTo(x, h * 0.70 + Math.sin(x * 0.012 + t * 0.6) * h * 0.05); ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.fill();
+  ctx.fillStyle = '#5c5c4b'; ctx.beginPath(); ctx.moveTo(0, h); for (let x = 0; x <= w; x += 20) ctx.lineTo(x, h * 0.82 + Math.sin(x * 0.02 + 1 + t * 0.9) * h * 0.035); ctx.lineTo(w, h); ctx.fill();
+}
+function screenVideo(t) {   // 6 · the album card grows to fill the screen and becomes the video, as the phone turns sideways
+  const grow = inOutCubic(prog(t, B.s6, B.s6 + 0.9));
+  if (grow < 1) screenPlayer(t);
+  const r = { x: lerp(SW * 0.055, 0, grow), y: lerp(SH * 0.215, 0, grow), w: lerp(SW * 0.89, SW, grow), h: lerp(SH * 0.225, SH, grow) };
+  ctx.save(); ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, lerp(24, 0, grow)); ctx.clip();
+  // the video is drawn upright for a sideways phone: landscape space is SH wide and SW tall, turned into the card's box
+  ctx.translate(r.x + r.w, r.y); ctx.rotate(Math.PI / 2); videoScene(t, r.h, r.w);
+  ctx.restore();
+  if (grow >= 1) { ctx.save(); ctx.translate(SW, 0); ctx.rotate(Math.PI / 2); ctx.fillStyle = 'rgba(239,239,234,.25)'; ctx.fillRect(40, SW - 40, SH - 80, 5); ctx.fillStyle = YEL; ctx.fillRect(40, SW - 40, (SH - 80) * (0.18 + 0.12 * prog(t, B.s6, B.s7)), 5);
+    drawPills(pillRects(SH - 110, 70, 0.34, pulse(t))); ctx.restore(); }
+}
+const STYLES = ['Pills', 'Moon', 'Dots', 'Glow', 'Tape', 'Heart'];
+function miniStyle(n, x, y, w, h, t) {
+  const b = beat(t), cx = x + w / 2, cy = y + h * 0.42;
+  if (n === 'Pills') drawPills(pillRects(cx, cy, 0.36, pulse(t)));
+  if (n === 'Dots') for (let i = 0; i < 7; i++) { const k = beat(t + Math.abs(i - 3) * 0.06); ctx.fillStyle = i === 3 ? YEL : INK; ctx.beginPath(); ctx.roundRect(cx - 66 + i * 20 - 4, cy - 4 - k * 18 * (i === 3 ? 1 : 0.5), 8, 8 + k * 36 * (i === 3 ? 1 : 0.5), 4); ctx.fill(); }
+  if (n === 'Moon') { ctx.fillStyle = YEL; ctx.beginPath(); ctx.arc(cx, cy, 30 + b * 8, 0, 7); ctx.fill(); ctx.fillStyle = CARD; ctx.beginPath(); ctx.arc(cx + 14, cy - 8, 28 + b * 6, 0, 7); ctx.fill(); }
+  if (n === 'Glow') { const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, 60); g.addColorStop(0, `rgba(216,197,19,${0.4 + 0.6 * b})`); g.addColorStop(1, 'rgba(216,197,19,0)'); ctx.fillStyle = g; ctx.fillRect(x, y, w, h); }
+  if (n === 'Tape') for (let i = 0; i < 15; i++) { const hh = 6 + 46 * Math.abs(Math.sin(i * 0.9 + t * 3)) * (i === 7 ? 1 : 0.6); ctx.fillStyle = i === 7 ? YEL : 'rgba(239,239,234,.6)'; ctx.beginPath(); ctx.roundRect(cx - 75 + i * 10, cy - hh / 2, 6, hh, 3); ctx.fill(); }
+  if (n === 'Heart') { const s = 1 + 0.18 * b; ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s); ctx.fillStyle = YEL; ctx.beginPath(); ctx.moveTo(0, 22); ctx.bezierCurveTo(-46, -8, -22, -40, 0, -16); ctx.bezierCurveTo(22, -40, 46, -8, 0, 22); ctx.fill(); ctx.restore(); }
+  text(n, cx, y + h - 18, '18px Plex', GREY, 'center');
+}
+function screenBars(t) {
+  statusBar(); text('Bars', 32, 130, '600 46px Brand', INK); text('How the rhythm moves on the player.', 32, 170, '20px Plex', GREY);
+  STYLES.forEach((n, i) => { const x = 24 + (i % 2) * 228, y = 210 + Math.floor(i / 2) * 250; ctx.fillStyle = CARD; ctx.beginPath(); ctx.roundRect(x, y, 218, 236, 22); ctx.fill();
+    if (n === 'Pills') { ctx.lineWidth = 3; ctx.strokeStyle = YEL; ctx.stroke(); } ctx.save(); ctx.beginPath(); ctx.roundRect(x, y, 218, 236, 22); ctx.clip(); miniStyle(n, x, y, 218, 236, t); ctx.restore(); });
+}
+function drawScreen(t) {
+  ctx.fillStyle = DARK; ctx.fillRect(0, 0, SW, SH);
+  if (t < B.s3) return screenOpen(t - B.s2);
+  if (t < B.s3 + 0.7) { const k = inOutCubic(prog(t, B.s3, B.s3 + 0.7)); ctx.save(); ctx.translate(0, -k * SH); screenOpen(t - B.s2); ctx.restore(); ctx.save(); ctx.translate(0, (1 - k) * SH); ctx.fillStyle = DARK; ctx.fillRect(0, 0, SW, SH); screenMyHaptics(t - B.s3); ctx.restore(); return; }
+  if (t < B.s4) return screenMyHaptics(t - B.s3);
+  if (t < B.s5) return ctx.drawImage(IM.calls, 0, 0, SW, SH);
+  if (t < B.s5 + 2.2) return screenMusic(t);
+  if (t < B.s5 + 2.9) { const k = inOutCubic(prog(t, B.s5 + 2.2, B.s5 + 2.9)); screenMusic(t); const r = { x: lerp(22, 0, k), y: lerp(246, 0, k), w: lerp(SW - 44, SW, k), h: lerp(96, SH, k) };
+    ctx.save(); ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, lerp(20, 0, k)); ctx.clip(); ctx.globalAlpha = clamp01(k * 1.8); screenPlayer(t); ctx.restore(); return; }
+  if (t < B.s6) return screenPlayer(t);
+  if (t < B.s7 + 0.25) return screenVideo(t);
+  if (t < B.s8) return screenBars(t);
+  return screenPlayer(t);
+}
+
+// ---- Shot 1: the illustrated person (Open Peeps, CC0) with the one flat buzz --------------------------------------------
+const ILL = {
+  x: 180, y: 520, w: 720, h: 972,
+  zoom: (t) => Math.exp(lerp(0, Math.log(14), inCubic(prog(t, B.pushIn, B.s2 - 0.1)))),
+  phoneX: (t) => { const z = ILL.zoom(t), px = ILL.x + 0.743 * ILL.w; return W / 2 + (px - W / 2) * z - (px - W / 2) * (z - 1) * prog(t, B.pushIn, B.s2); },
+  phoneY: (t) => { const z = ILL.zoom(t), py = ILL.y + 0.602 * ILL.h; return H / 2 + (py - H / 2) * z - (py - H / 2) * (z - 1) * prog(t, B.pushIn, B.s2); },
+  phoneH: (t) => 150 * ILL.zoom(t),
+};
+function drawShot1(t) {
+  if (t > B.s2 - 0.1) return;
+  const z = ILL.zoom(t), px = ILL.x + 0.743 * ILL.w, py = ILL.y + 0.602 * ILL.h, k = prog(t, B.pushIn, B.s2);
+  const leave = 1 - sine(prog(t, B.phoneOut + 0.1, B.s2 - 0.15));
+  ctx.save(); ctx.translate(lerp(px, W / 2, k), lerp(py, H / 2, k)); ctx.scale(z, z); ctx.translate(-px, -py); ctx.translate(0, 40 * (1 - outCubic(prog(t, 0, 0.9))));
+  ctx.globalAlpha = leave; ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.roundRect(150, 430, 780, 1100, [390, 390, 0, 0]); ctx.fill();
+  ctx.globalAlpha = clamp01(t / 0.5) * leave; ctx.drawImage(IM.peep78, ILL.x, ILL.y, ILL.w, ILL.h);
+  const on = (t % 1.0) < 0.55; ctx.strokeStyle = '#7a7a74'; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (on) [[px + 70, py - 70], [px + 110, py - 70], [px - 92, py - 40]].forEach(([x0, y0]) => { ctx.beginPath(); for (let i = 0; i <= 6; i++) ctx.lineTo(x0 + (i % 2 ? 16 : 0), y0 + i * 22); ctx.stroke(); });
+  ctx.globalAlpha = 1; ctx.restore();
+}
+
+// ---- Words: each word fades up from blurred to sharp with a small rise --------------------------------------------------
+function headline(textS, t, tin, tout, y, color, size = 88) {
+  if (t < tin - 0.05 || t > tout + 0.8) return;
+  ctx.font = `600 ${size}px Brand`; ctx.textBaseline = 'alphabetic';
+  let wi = 0; textS.split('\n').forEach((line, li) => { const words = line.split(' '); let x = W / 2 - ctx.measureText(line).width / 2;
+    words.forEach((w) => { const k = outCubic(prog(t, tin + wi * 0.08, tin + wi * 0.08 + 0.5)), ko = inCubic(prog(t, tout + wi * 0.05, tout + wi * 0.05 + 0.35)), a = k * (1 - ko);
+      if (a > 0.01) { ctx.save(); ctx.globalAlpha = a; ctx.filter = `blur(${(1 - k + ko) * 14 * SCALE}px)`; const yy = y + li * size * 1.06;
+        const g = ctx.createLinearGradient(0, yy - size * 0.8, 0, yy); g.addColorStop(0, color); g.addColorStop(0.55, color); g.addColorStop(1, color === INK ? '#BDBDB6' : '#3a3a36');
+        ctx.fillStyle = g; ctx.fillText(w, x, yy + (1 - k) * 26 - ko * 20); ctx.restore(); }
+      x += ctx.measureText(w + ' ').width; wi++; }); });
+}
+
+// ---- Floods: each shot's colour pours out of the element that becomes it ------------------------------------------------
+const bellAt = (ph, cam) => proj(scr(48, SH - 420 + 54 + 20), ph, cam);
+const musicTabAt = (ph, cam) => proj(scr(SW / 8 + 2 * SW / 4, SH - 86), ph, cam);
+const FLOODS = [
+  [B.s4 - 0.1, DARK, bellAt, 'ring'],
+  [B.s5 + 0.35, YEL, musicTabAt],
+  [B.s6, LIGHT, (ph, cam) => proj(scr(SW / 2, SH * 0.33), ph, cam)],
+  [B.s7, YEL, (ph, cam) => proj([0, 0, 0], ph, cam)],
+  [B.s8, DARK, (ph, cam) => proj([0, 0, 0], ph, cam)],
+  [B.s9, YEL, (ph, cam) => proj([0, 0, 0], ph, cam)],
+];
+const FLOOD_T = 0.75, R_MAX = Math.hypot(W, H);
+function background(t, ph, cam) {
+  ctx.fillStyle = YEL; ctx.fillRect(0, 0, W, H);
+  for (const [t0, c, origin, kind] of FLOODS) {
+    if (t < t0) break;
+    const k = outExpo(prog(t, t0, t0 + FLOOD_T)), [ox, oy] = origin(phoneAt(t0), cam);
+    ctx.fillStyle = c; ctx.beginPath(); ctx.arc(ox, oy, 30 + k * R_MAX, 0, 7); ctx.fill();
+    if (kind === 'ring' && k < 1) { ctx.strokeStyle = YEL; ctx.lineWidth = 26 * (1 - k * 0.6); ctx.beginPath(); ctx.arc(ox, oy, 30 + k * R_MAX, 0, 7); ctx.stroke(); }
+  }
+}
+
+// ---- Extras around the phone ---------------------------------------------------------------------------------------------
+function filesFlyIn(t, ph, cam) {   // 3 · an audio file and a video fly in and become rows of My Haptics
+  [['audio', -1, 'voice-note.m4a'], ['video', 1, 'beach-clip.mp4']].forEach(([key, side, label]) => { const R = MH_ROWS[key], t0 = R.land - 0.9; if (t < t0 - 0.2 || t > R.land + 0.05) return;
+    const k = inOutCubic(prog(t, t0, R.land)), [tx, ty] = proj(scr(SW / 2, R.y + 48), ph, cam), sx = side < 0 ? -200 : W + 200, sy = ty - 380;
+    const x = lerp(sx, tx, k), y = lerp(sy, ty, k) - Math.sin(Math.PI * k) * 160, s = lerp(1.15, 0.55, k), rot = lerp(side * 0.35, 0, k);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s, s);
+    if (key === 'audio') { ctx.fillStyle = '#fff'; ctx.strokeStyle = DARK; ctx.lineWidth = 8; ctx.beginPath(); ctx.roundRect(-200, -60, 400, 120, 28); ctx.fill(); ctx.stroke(); icon('music', -175, -24, 48, DARK); text(label, -110, 14, '600 34px Brand', DARK); }
+    else { ctx.save(); ctx.beginPath(); ctx.roundRect(-190, -110, 380, 220, 24); ctx.clip(); ctx.translate(-190, -110); videoScene(t, 380, 220); ctx.restore(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 10; ctx.beginPath(); ctx.roundRect(-190, -110, 380, 220, 24); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.moveTo(-22, -34); ctx.lineTo(-22, 34); ctx.lineTo(36, 0); ctx.closePath(); ctx.fill(); }
+    ctx.restore(); });
+}
+function ringsBehind(t, ph, cam) {   // 4 · ringing; 5 · the rings close into the Music tab
+  const a = clamp01((t - B.s4 - 0.5) / 0.4); if (a <= 0 || t > B.s5 + 0.5) return;
+  const [cx, cy] = proj([0, 0, 0], ph, cam), close = inOutCubic(prog(t, B.s5 - 0.1, B.s5 + 0.45)), [mx, my] = musicTabAt(ph, cam);
+  for (let k = 0; k < 6; k++) { const ph2 = ((t - B.s4) / BEAT + k / 6) % 1, r = lerp(300 + ph2 * 560, 10 + k * 6, close);
+    ctx.globalAlpha = a * (1 - ph2 * (1 - close)) * 0.85; ctx.strokeStyle = YEL; ctx.lineWidth = lerp(8, 4, close); ctx.beginPath(); ctx.arc(lerp(cx, mx, close), lerp(cy, my, close), r, 0, 7); ctx.stroke(); }
+  ctx.globalAlpha = 1;
+}
+function notes(t, ph, cam) {
+  const a = clamp01((t - B.s5 - 3.0) / 0.4) * (1 - clamp01((t - B.s6 + 0.2) / 0.3)); if (a <= 0) return;
+  const [cx, cy] = proj([SW / 2, 0, 0], ph, cam);
+  ['♪', '♫', '♪', '♬'].forEach((g, i) => { const k = ((t - B.s5) * 0.32 + i * 0.25) % 1; ctx.globalAlpha = a * Math.sin(Math.PI * k);
+    text(g, cx + 40 + i * 55, cy - 120 + 220 * (1 - k) - i * 110, `${80 + i * 10}px serif`, DARK); });
+  ctx.globalAlpha = a; drawPills(pillRects(cx + 150, cy - 560, 0.62, pulse(t)), '#FFFFFF', DARK); ctx.globalAlpha = 1;
+}
+function waveUnder(t, ph, cam) {
+  const a = clamp01((t - B.s6 - 0.7) / 0.4) * (1 - clamp01((t - B.s7 + 0.2) / 0.3)); if (a <= 0) return;
+  const [cx, cy] = proj([0, 0, 0], ph, cam), y = cy + 360;
+  ctx.globalAlpha = a; for (let i = 0; i < 60; i++) { const x = cx - 470 + i * 16, hh = 8 + Math.abs(Math.sin(i * 0.7 + t * 4) * Math.sin(i * 0.23 + t)) * 120 * (0.6 + 0.4 * beat(t));
+    ctx.fillStyle = i % 9 === 4 ? YEL : DARK; ctx.beginPath(); ctx.roundRect(x, y - hh / 2, 8, hh, 4); ctx.fill(); } ctx.globalAlpha = 1;
+}
+function tiles(t, ph, cam) {   // 7 · the video breaks into the styles, which orbit, then land back in the screen
+  const out = outExpo(prog(t, B.s7, B.s7 + 1.0)), back = inOutCubic(prog(t, B.s8 - 0.9, B.s8 + 0.1));
+  if (out <= 0 || back >= 1) return;
+  const [cx, cy] = proj([0, 0, 0], ph, cam), names = ['Tape', 'Heart', 'Moon', 'Glow', 'Dots', 'Pills'];
+  names.forEach((n, i) => { const ang = -Math.PI / 2 + i * Math.PI / 3 + (t - B.s7) * 0.22, R = lerp(0, 400, out) * (1 - back);
+    const x = cx + Math.cos(ang) * R * 0.95, y = cy + Math.sin(ang) * R * 1.45, s = lerp(0.35, 0.72, out) * (1 - back * 0.6);
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.rotate(Math.sin(ang) * 0.12);
+    ctx.save(); ctx.beginPath(); ctx.roundRect(-110, -118, 220, 236, 24); ctx.clip(); ctx.fillStyle = CARD; ctx.fillRect(-110, -118, 220, 236);
+    const vid = 1 - prog(t, B.s7 + 0.1, B.s7 + 0.6); if (vid > 0) { ctx.globalAlpha = vid; ctx.save(); ctx.translate(-110 - (i % 3) * 220, -118 - Math.floor(i / 3) * 236); videoScene(t, 660, 472); ctx.restore(); ctx.globalAlpha = 1; }
+    miniStyle(n, -110, -118, 220, 236, t); ctx.restore(); ctx.restore(); });
+  const ca = clamp01((t - B.s7 - 1.0) / 0.4) * (1 - back);
+  ['Crisp', 'Full', 'Strong'].forEach((n, i) => { const on = i === 0 && t > B.s7 + 1.6, x = W / 2 - 300 + i * 210, y = H - 250;
+    ctx.globalAlpha = ca; ctx.fillStyle = on ? DARK : 'rgba(255,255,255,.6)'; ctx.beginPath(); ctx.roundRect(x, y, 180, 78, 39); ctx.fill(); text(n, x + 90, y + 51, '600 34px Brand', on ? YEL : DARK, 'center'); });
+  ctx.globalAlpha = 1;
+}
+function person(t, which, x, y, w, tin, tout) {
+  const k = outCubic(prog(t, tin, tin + 0.7)) * (1 - inCubic(prog(t, tout - 0.4, tout))); if (k <= 0) return;
+  const h = w * 1.35, yy = y + (1 - k) * 260;
+  ctx.save(); ctx.globalAlpha = clamp01(k * 1.4); ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.roundRect(x, yy + h * 0.18, w, h, [w / 2, w / 2, 0, 0]); ctx.fill(); ctx.drawImage(IM[which], x, yy, w, h); ctx.restore();
+}
+function endCard(t, ph, cam) {
+  const k = prog(t, B.s9, B.s9 + 1.2); if (k <= 0) return;
+  const [sx, sy] = proj(scr(SW / 2, SH * 0.326), ph, cam);
+  ctx.font = '700 132px Brand'; const ww = ctx.measureText('THRUM').width, pw = (26 * 5 + 16 * 4) * 0.95, gap = 40, total = pw + gap + ww, x0 = W / 2 - total / 2, cy = H / 2 - 40;
+  const fly = outCubic(prog(t, B.s9 + 0.1, B.s9 + 1.1));
+  drawPills(pillRects(lerp(sx, x0 + pw / 2, fly), lerp(sy, cy, fly), lerp(0.9 * ph.s, 0.95, fly), (i) => lerp(0.3, 0.55 + 0.45 * beat(t + i * 0.045) * (t > B.s9 + 2.4 && t < B.s9 + 2.9 ? 1 : 0.3), fly)), '#FFFFFF', DARK);
+  ctx.save(); ctx.globalAlpha = clamp01((t - B.s9 - 0.8) / 0.5); ctx.font = '700 132px Brand'; ctx.fillStyle = DARK; ctx.textBaseline = 'middle'; ctx.fillText('THRUM', x0 + pw + gap, cy + 6);
+  const sw = prog(t, B.s9 + 1.0, B.s9 + 1.9); if (sw > 0 && sw < 1) { const gx = x0 + pw + gap + (ww + 200) * sw - 100, g = ctx.createLinearGradient(gx - 90, 0, gx + 90, 0);
+    g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,.6)'); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.fillText('THRUM', x0 + pw + gap, cy + 6); }
+  ctx.restore();
+  headline('Coming soon to Android.', t, B.s9 + 1.2, B.END + 1, cy + 170, DARK, 50);
+  ctx.save(); ctx.globalAlpha = clamp01((t - B.s9 - 1.8) / 0.5) * 0.8; text('Needs a phone whose vibration motor', W / 2, H - 156, '30px Plex', DARK, 'center'); text('can change strength.', W / 2, H - 116, '30px Plex', DARK, 'center'); ctx.restore();
+}
+
+// ---- One frame ------------------------------------------------------------------------------------------------------------------
+function frame(t, target) {
+  const cam = camera(), ph = phoneAt(t);
+  ctx = target; ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+  background(t, ph, cam);
+  drawShot1(t);
+  ringsBehind(t, ph, cam);
+  person(t, 'peep62', 610, 1360, 380, B.s4 + 0.5, B.s5);
+  person(t, 'peep45', 20, 1180, 420, B.s8 + 0.6, B.s9 + 0.3);
+  if (ph.alpha > 0.01 && t > B.s2) { const [bx, by] = proj([0, -PH / 2, 0], ph, cam), g = ctx.createRadialGradient(bx, by + 60, 0, bx, by + 60, 300 * ph.s); g.addColorStop(0, `rgba(0,0,0,${0.2 * ph.alpha})`); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(bx - 400, by - 200, 800, 520); }
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(S3.render(phonePanels(ph, t, handAt(t)), cam), 0, 0); ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+  filesFlyIn(t, ph, cam); notes(t, ph, cam); waveUnder(t, ph, cam); tiles(t, ph, cam);
+  headline('Ever feel like your phone\nonly knows one buzz?', t, 0.3, B.pushIn + 0.1, 250, DARK, 72);
+  headline('Hear it.\nFeel it.', t, B.s2 + 0.4, B.s3 - 0.6, 250, DARK);
+  headline('Make it your\nringtone.', t, B.s3 + 0.5, B.s4 - 0.6, 250, DARK);
+  headline('Feel your calls.', t, B.s4 + 0.6, B.s5 - 0.5, 260, INK);
+  headline('Feel every beat.', t, B.s5 + 0.8, B.s6 - 0.5, 260, DARK);
+  headline('Videos too.', t, B.s6 + 0.7, B.s7 - 0.5, 260, DARK);
+  headline('Make it yours.', t, B.s7 + 0.6, B.s8 - 0.6, 260, DARK);
+  headline('Nothing leaves\nyour phone.', t, B.s8 + 0.6, B.s9 - 0.4, 250, INK);
+  endCard(t, ph, cam);
+}
+const SUB = 8, SHUTTER = 0.5 / 25;
+let built = false;
+function render(t) {
+  if (!built) { build(); built = true; }
+  const A = ACC.getContext('2d'); A.setTransform(1, 0, 0, 1, 0, 0); A.globalAlpha = 1; A.clearRect(0, 0, ACC.width, ACC.height);
+  for (let i = 0; i < SUB; i++) { const ts = Math.max(0, Math.min(B.END, t + (i / (SUB - 1) - 0.5) * SHUTTER)), g = TMP.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, TMP.width, TMP.height); frame(ts, g); A.globalAlpha = 1 / (i + 1); A.drawImage(TMP, 0, 0); }
+  ctx = MAIN; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.drawImage(ACC, 0, 0);
+}
+window.EVENTS = [
+  ...Array.from({ length: Math.floor(B.END / BEAT) }, (_, i) => ({ name: 'beat', t: i * BEAT })),
+  { name: 'phone-in', t: B.phoneOut }, { name: 'burst', t: B.s2 + 0.9 }, { name: 'file-land', t: MH_ROWS.audio.land }, { name: 'file-land', t: MH_ROWS.video.land },
+  { name: 'ring-flood', t: B.s4 - 0.1 }, { name: 'flood', t: B.s5 + 0.35 }, { name: 'tap', t: B.s5 + 1.8 }, { name: 'turn', t: B.s6 }, { name: 'flood', t: B.s7 },
+  { name: 'flood', t: B.s8 }, { name: 'logo', t: B.s9 + 1.0 },
+];
+window.TOTAL = B.END; window.renderAt = t => render(t);
+window.ready = Promise.all([document.fonts.load('600 92px Brand'), document.fonts.load('22px Plex'),
+  img('assets/screens/calls.png').then(i => IM.calls = i), img('assets/screens/player.png').then(i => IM.player = i),
+  img('assets/illustrations/openpeeps/peep-78.svg').then(i => IM.peep78 = i), img('assets/illustrations/openpeeps/peep-62.svg').then(i => IM.peep62 = i),
+  img('assets/illustrations/openpeeps/peep-45.svg').then(i => IM.peep45 = i),
+  img(svgUrl(HAND_BACK)).then(i => IM.handBack = i), img(svgUrl(HAND_FRONT)).then(i => IM.handFront = i)]).then(() => {
+  if (q.has('t')) render(parseFloat(q.get('t'))); else (function tick(n) { render((n / 1000) % B.END); requestAnimationFrame(tick); })(0); return true; });
+</script></body></html>
