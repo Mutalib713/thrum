@@ -1,0 +1,34 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Hand design</title>
+<style>body{margin:0;background:#D8C513;display:flex;gap:30px;padding:30px} svg{background:#D8C513}</style></head><body>
+<!-- A right hand holding a phone, in the Open Peeps style (white skin, bold black outline, black sleeve with white flecks).
+     Phone-local frame: 1000 x 2000, the phone 520 x 1100 centred at (500, 800), so x 240–760, y 250–1350.
+     BACK = sleeve, wrist and palm (behind the phone). FRONT = thumb and fingers (over its edges). -->
+<svg id="full" width="500" height="1000" viewBox="0 0 1000 2000">
+  <g id="back">
+    <path d="M330 1500 C 360 1660, 420 1840, 470 2000 L 1000 2000 L 1000 1600 C 930 1560, 870 1520, 820 1470 Z" fill="#1C1C1A"/>
+    <g fill="#fff"><ellipse cx="560" cy="1760" rx="17" ry="6" transform="rotate(30 560 1760)"/><ellipse cx="700" cy="1660" rx="17" ry="6" transform="rotate(-20 700 1660)"/>
+      <ellipse cx="820" cy="1790" rx="17" ry="6" transform="rotate(50 820 1790)"/><ellipse cx="640" cy="1910" rx="17" ry="6" transform="rotate(10 640 1910)"/><ellipse cx="920" cy="1690" rx="17" ry="6" transform="rotate(-40 920 1690)"/></g>
+    <!-- palm and wrist: wider than the phone at the bottom, so the thumb (left) and fingers (right) grow out of it -->
+    <path d="M205 1150 C 185 1260, 210 1400, 330 1500 C 470 1590, 690 1560, 820 1470 C 900 1400, 905 1290, 880 1150 C 870 1080, 860 1000, 850 900 L 300 1000 Z"
+          fill="#fff" stroke="#1C1C1A" stroke-width="16" stroke-linejoin="round"/>
+    <path d="M420 1500 C 520 1530, 640 1525, 740 1480" fill="none" stroke="#1C1C1A" stroke-width="9" stroke-linecap="round"/>
+    <!-- the back of the fingers, curving round behind the right edge -->
+    <path d="M800 830 C 900 830, 925 900, 925 1020 C 925 1140, 910 1230, 880 1270 L 800 1270 Z" fill="#fff"/>
+    <path d="M840 790 C 900 800, 925 900, 925 1020 C 925 1140, 910 1230, 880 1270" fill="none" stroke="#1C1C1A" stroke-width="16" stroke-linecap="round"/>
+  </g>
+  <rect x="240" y="250" width="520" height="1100" rx="74" fill="#111"/>
+  <rect x="253" y="264" width="494" height="1072" rx="60" fill="#2a2a27"/>
+  <g id="front" fill="#fff" stroke="#1C1C1A" stroke-width="16" stroke-linejoin="round" stroke-linecap="round">
+    <!-- four fingers wrapping round the right edge from behind, their tips on the front of the phone -->
+    <path d="M880 1150 L 728 1160 C 690 1163, 676 1200, 690 1222 C 702 1242, 724 1248, 750 1246 L 880 1238"/>
+    <path d="M890 1038 L 722 1046 C 684 1049, 670 1086, 684 1108 C 696 1128, 718 1134, 744 1132 L 890 1126"/>
+    <path d="M890 928 L 730 934 C 694 937, 681 972, 694 993 C 706 1012, 726 1018, 750 1016 L 890 1012"/>
+    <path d="M880 826 L 744 830 C 712 833, 700 864, 711 883 C 721 900, 739 905, 760 903 L 880 898"/>
+    <g fill="none" stroke-width="9"><path d="M772 1170 C 778 1200, 778 1220, 772 1240"/><path d="M768 1056 C 774 1086, 774 1106, 768 1126"/><path d="M772 944 C 777 972, 777 992, 772 1010"/><path d="M780 838 C 784 862, 784 880, 780 896"/></g>
+    <!-- the thumb: grows from the palm's left, crosses the phone's left edge, tip resting on the screen -->
+    <path d="M215 1260 C 190 1150, 205 1020, 250 960 C 282 918, 334 920, 350 962 C 364 1000, 350 1060, 330 1110 C 312 1160, 300 1210, 306 1270"/>
+    <path d="M262 990 C 282 972, 312 972, 326 990" fill="none" stroke-width="9"/>
+  </g>
+</svg>
+</body></html>
