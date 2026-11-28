@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Thrum ad storyboard v2</title>
+<style>
+  @font-face { font-family: Brand; src: url("../../app/src/main/res/font/space_grotesk.ttf"); }
+  @font-face { font-family: Plex; src: url("../../app/src/main/res/font/plex_sans_regular.ttf"); }
+  * { box-sizing: border-box; } html, body { margin: 0; background: #0B0B0A; color: #EFEFEA; font-family: Plex, system-ui, sans-serif; }
+  .board { width: 1920px; padding: 36px 30px; }
+  h1 { margin: 0 0 6px; font: 600 40px Brand; letter-spacing: -1.2px; } h1 span { color: #8a8a84; font-weight: 400; }
+  .sub { font-size: 17px; color: #b9b9b1; margin-bottom: 22px; max-width: 1840px; line-height: 1.45; }
+  .cols { display: grid; grid-template-columns: 120px repeat(8, 216px); gap: 10px 9px; align-items: start; }
+  .rowlab { font: 600 15px/1.3 Brand; color: #EFEFEA; padding-top: 120px; }
+  .rowlab small { display: block; font: 12px Plex; color: #8a8a84; margin-top: 4px; }
+  .shot { font-size: 12px; line-height: 1.38; }
+  .shot .n { display: inline-flex; width: 24px; height: 24px; border-radius: 50%; background: #EFEFEA; color: #000; font: 700 13px Brand; align-items: center; justify-content: center; margin-right: 6px; }
+  .shot .b { font: 600 15px Brand; } .shot .t { color: #7d7d77; } .vo { color: #8BA5FD; margin-top: 5px; } .mv { color: #F5D04E; margin-top: 5px; } .tr { color: #1FE39A; margin-top: 5px; }
+  .frame { position: relative; width: 216px; height: 384px; border-radius: 14px; overflow: hidden; }
+  .hl { position: absolute; left: 0; right: 0; top: 30px; text-align: center; font: 600 21px/1.08 Brand; letter-spacing: -0.6px; z-index: 6; }
+  .phone { position: absolute; width: 112px; height: 236px; border-radius: 20px; background: #0d0d0c; padding: 5px; box-shadow: 0 18px 30px rgba(0,0,0,.28), inset 0 0 0 1.5px #3a3a36; z-index: 4; }
+  .phone .scr { width: 100%; height: 100%; border-radius: 15px; overflow: hidden; position: relative; background: #1C1C1A; }
+  .phone .scr img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+  .phone .isl { position: absolute; top: 9px; left: 50%; width: 26px; height: 7px; margin-left: -13px; background: #000; border-radius: 4px; z-index: 2; }
+  .hand { position: absolute; z-index: 5; }
+  .peep { position: absolute; z-index: 3; }
+  .chip { position: absolute; font: 600 10px Brand; padding: 5px 9px; border-radius: 12px; z-index: 6; }
+  .foot { margin-top: 26px; font-size: 14.5px; color: #b9b9b1; line-height: 1.6; max-width: 1840px; } .foot b { color: #EFEFEA; }
+</style></head><body>
+<div class="board">
+  <h1>Thrum <span>· 30-second ad · storyboard v2 · three colour versions</span></h1>
+  <div class="sub">A person picks up their phone and we follow it into Thrum: the phone (a real-looking Android phone, held in an illustrated hand) floats and turns in 3D the way Apple shows a product, its screen moving through the real app. Every element turns into the next one: the illustrated phone becomes the real phone, the ring of a call becomes the play button, the song card becomes a video, the styles fly out of the screen and back in, the pills fly out to become the logo. Same shots in three colour versions: A Thrum yellow, B yellow with bold extra colours (sample colours, to swap for yours), C light. Illustrations: Open Peeps and Humaaans (both CC0, free for ads). Blue = voiceover, yellow = what moves, green = how it becomes the next shot.</div>
+  <div class="cols" id="cols"></div>
+  <div class="foot">
+    <b>B's extra colours are samples</b> taken from the Naver music illustration you liked on Pinterest (lime, royal blue, orange). Send me your own hex codes and they replace them.<br>
+    <b>The phone</b> is built in code (thin bezel, camera hole, glass shine), so it turns smoothly in 3D and stays sharp at 4K; its screens are Thrum's real ones, captured from the app.<br>
+    <b>Illustrations:</b> the people are Open Peeps (black line art, recoloured per version) and two Humaaans walkers in B. The hand holding the phone is drawn in that same flat style.<br>
+    <b>Every line is true today,</b> and the end card says it needs a phone whose motor can change strength, and "Coming soon to Android". The landscape version follows once one of these is approved.
+  </div>
+</div>
+<script>
+const PAL = {
+  A: { name: 'A · Thrum yellow', note: 'Yellow fields, dark phone, white and ink shapes', f: ['#D8C513', '#D8C513', '#1C1C1A', '#D8C513', '#EFEFEA', '#D8C513', '#1C1C1A', '#D8C513'], ink: (i) => [2, 6].includes(i) ? '#EFEFEA' : '#1C1C1A', hand: '#1C1C1A', accent: '#1C1C1A', peepFilter: 'none' },
+  B: { name: 'B · yellow + bold', note: 'Sample extras: lime, royal blue, orange', f: ['#D8C513', '#2B44E0', '#F26A2E', '#A8E53A', '#2B44E0', '#D8C513', '#F26A2E', '#2B44E0'], ink: (i) => [1, 2, 4, 6, 7].includes(i) ? '#FFFFFF' : '#1C1C1A', hand: '#2B44E0', accent: '#D8C513', peepFilter: 'none' },
+  C: { name: 'C · light', note: 'Thrum light #EFEFEA, yellow accents', f: ['#EFEFEA', '#F7F7F2', '#EFEFEA', '#F7F7F2', '#EFEFEA', '#F7F7F2', '#EFEFEA', '#EFEFEA'], ink: () => '#1C1C1A', hand: '#D8C513', accent: '#D8C513', peepFilter: 'none' },
+};
+const SHOTS = [
+  ['0.0–3.5s', 'Picks it up', '“Your phone can play more than sound.”', 'An illustrated person glances at the phone in their hand. Sound-wave lines curl out of their earphones.', 'The camera pushes in on the phone in their hand.', 'The drawn phone turns into the real phone, filling the frame.'],
+  ['3.5–7.5s', 'Thrum opens', '“Thrum turns sound into something you can feel.”', 'The real phone, held in a flat illustrated hand, tilted in 3D; on screen Thrum\'s opening: pills burst into the dotted wave.', 'The phone turns slowly to face us; the pills on screen burst into the wave.', 'The hollow ring from the app\'s opening grows out of the screen.'],
+  ['7.5–12.0s', 'Calls', '“When someone calls, your phone vibrates to the beat of your song.”', 'Thrum\'s "Feel your calls" screen; vibration rings ripple out from the phone into the background; a person reacts beside it.', 'Rings pulse out on each beat; the phone shakes very slightly on the beat.', 'The ring shrinks into the play button on the next screen.'],
+  ['12.0–16.5s', 'Music', '“Play the music on your phone, and feel every beat.”', 'Thrum\'s real player; music notes and the pills float out of the screen into the space around the phone.', 'The phone glides left as the notes drift right; pills pulse.', 'The phone turns sideways and its screen becomes a video.'],
+  ['16.5–19.5s', 'Videos', '“Videos too.”', 'The phone, now landscape, plays a video with its sound wave running under it.', 'The phone rotates 90° in one smooth move; the wave scrolls.', 'Thrum\'s bar styles fly out of the screen as tiles.'],
+  ['19.5–23.5s', 'Make it yours', '“Pick how it looks, and how it feels.”', 'Bar styles orbit the upright phone (Pills, Moon, Glow…), with Crisp · Full · Strong chips.', 'Tiles orbit and slide back into the screen; "Crisp" lights up.', 'The tiles land back in the phone, which zooms out.'],
+  ['23.5–26.5s', 'On your phone', '“And it all stays on your phone.”', 'The phone small in the centre, a person holding it close; no lines leaving it.', 'A slow pull back; one calm pulse on screen.', 'The pills fly out of the screen to become the logo.'],
+  ['26.5–30.0s', 'End card', '“Thrum. Coming soon to Android.”', 'Pills + THRUM, "Coming soon to Android." and, small, "Needs a phone whose vibration motor can change strength."', 'A light sweep across the wordmark; one last pulse; no drift.', 'Holds to the end.'],
+];
+const HEAD = ['', 'Hear it.<br>Feel it.', 'Feel your calls.', 'Feel every beat.', 'Videos too.', 'Make it yours.', 'Nothing leaves<br>your phone.', ''];
+
+const pillsSVG = (h, fg, mid, scale = 1) => { const bw = 9 * scale, gap = 6 * scale, hs = [0.45, 0.75, 1, 0.75, 0.45], W = bw * 5 + gap * 4;
+  return `<svg width="${W}" height="${h}" viewBox="0 0 ${W} ${h}">${hs.map((k, i) => { const hh = bw + k * (h - bw); return `<rect x="${i * (bw + gap)}" y="${(h - hh) / 2}" width="${bw}" height="${hh}" rx="${bw / 2}" fill="${i === 2 ? mid : fg}"/>`; }).join('')}</svg>`; };
+const hand = (color, x, y, s = 1) => `<svg class="hand" style="left:${x}px;top:${y}px" width="${120 * s}" height="${150 * s}" viewBox="0 0 120 150">
+  <path d="M10 150 C 8 110, 14 86, 30 70 L 34 40 C 35 30, 47 30, 47 40 L 47 64 L 84 52 C 96 49, 100 62, 90 68 L 70 80 L 98 78 C 110 78, 110 92, 98 94 L 72 98 L 92 102 C 102 104, 100 117, 90 116 L 66 113 C 58 126, 50 140, 48 150 Z" fill="${color}"/></svg>`;
+const phone = (img, x, y, rot = '', w = 112, h = 236) => `<div class="phone" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;transform:${rot}"><div class="scr">${img ? `<img src="${img}">` : ''}<div class="isl"></div></div></div>`;
+const rings = (cx, cy, c) => Array.from({ length: 6 }, (_, k) => `<div style="position:absolute;left:${cx - 40 - k * 18}px;top:${cy - 40 - k * 18}px;width:${80 + k * 36}px;height:${80 + k * 36}px;border:2px solid ${c};border-radius:50%;opacity:${0.9 - k * 0.14};z-index:2"></div>`).join('');
+const peep = (src, x, y, w, extra = '') => `<img class="peep" src="${src}" style="left:${x}px;top:${y}px;width:${w}px;${extra}">`;
+
+function frame(i, P) {
+  const bg = P.f[i], ink = P.ink(i), acc = P.accent;
+  let h = `<div class="frame" style="background:${bg};color:${ink}">`;
+  if (HEAD[i]) h += `<div class="hl">${HEAD[i]}</div>`;
+  const op = 'assets/illustrations/openpeeps/', hu = 'assets/illustrations/humaaans/';
+  if (i === 0) {
+    h += `<div style="position:absolute;left:-30px;top:40px;width:280px;height:280px;border-radius:50%;background:${P === PAL.B ? '#A8E53A' : acc};opacity:${P === PAL.C ? 0.35 : 0.18}"></div>`;
+    h += peep(op + 'peep-78.svg', 22, 64, 176, 'background:#fff;border-radius:50% 50% 0 0;');
+    h += `<svg style="position:absolute;left:150px;top:96px;z-index:4" width="60" height="60"><path d="M6 30 q10 -14 0 -28 M18 34 q16 -20 0 -40 M30 38 q22 -26 0 -52" stroke="${ink}" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`;
+    if (P === PAL.B) h += peep(hu + 'hero-3.svg', 150, 250, 70);
+  }
+  if (i === 1) { h += phone('assets/screens/welcome.png', 52, 92, 'perspective(500px) rotateY(-18deg) rotateZ(-4deg)'); h += hand(P.hand, 40, 250, 1.05); }
+  if (i === 2) { h += rings(108, 220, P === PAL.A ? '#D8C513' : '#FFFFFF'); h += phone('assets/screens/calls.png', 52, 104); h += peep(op + 'peep-62.svg', 132, 270, 90, 'background:#fff;border-radius:50% 50% 0 0;'); }
+  if (i === 3) { h += phone('assets/screens/player.png', 40, 92, 'perspective(500px) rotateY(14deg)'); h += hand(P.hand, 30, 254, 1);
+    h += `<div style="position:absolute;left:150px;top:120px;z-index:6">${pillsSVG(40, ink, acc === '#1C1C1A' ? '#D8C513' : acc, 0.8)}</div>`;
+    h += `<div style="position:absolute;left:160px;top:190px;font:26px serif;color:${ink};z-index:6">♪</div><div style="position:absolute;left:176px;top:240px;font:20px serif;color:${ink};z-index:6">♫</div>`; }
+  if (i === 4) { h += `<div class="phone" style="left:30px;top:130px;width:156px;height:84px"><div class="scr" style="background:linear-gradient(135deg,#3a3a5a,#7a5a3a)"><svg width="146" height="74"><path d="M64 26 L64 50 L84 38 Z" fill="#EFEFEA"/></svg></div></div>`;
+    h += `<svg style="position:absolute;left:30px;top:236px;z-index:5" width="156" height="40">${Array.from({ length: 40 }, (_, k) => { const hh = 4 + Math.abs(Math.sin(k * 0.7) * 26 * Math.sin(k * 0.23)); return `<rect x="${k * 3.9}" y="${20 - hh / 2}" width="2.2" height="${hh}" fill="${k % 8 === 0 ? (P === PAL.A ? '#D8C513' : acc) : ink}" opacity=".85"/>`; }).join('')}</svg>`;
+    if (P === PAL.B) h += peep(hu + 'hero-1.svg', 8, 290, 76); }
+  if (i === 5) { h += phone('', 52, 100); h += `<div style="position:absolute;left:62px;top:150px;z-index:6;display:grid;grid-template-columns:repeat(2,40px);gap:6px">${['Pills', 'Moon', 'Glow', 'Tape'].map((n, k) => `<div style="background:#2a2a27;border-radius:8px;height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;${k === 0 ? 'outline:2px solid #D8C513;' : ''}">${pillsSVG(18, '#EFEFEA', '#D8C513', 0.35)}<div style="font:7px Plex;color:#A8A8A1;margin-top:3px">${n}</div></div>`).join('')}</div>`;
+    [['Tape', 6, 96], ['Heart', 160, 120], ['Cups', 4, 230], ['Rise', 162, 250]].forEach(([n, x, y]) => { h += `<div style="position:absolute;left:${x}px;top:${y}px;z-index:6;background:#2a2a27;border-radius:8px;width:46px;height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;transform:rotate(${x > 100 ? 8 : -8}deg)">${pillsSVG(18, '#EFEFEA', '#D8C513', 0.35)}<div style="font:7px Plex;color:#A8A8A1;margin-top:3px">${n}</div></div>`; });
+    ['Crisp', 'Full', 'Strong'].forEach((n, k) => { h += `<div class="chip" style="left:${28 + k * 56}px;top:346px;background:${k === 0 ? '#1C1C1A' : 'rgba(255,255,255,.55)'};color:${k === 0 ? '#D8C513' : '#1C1C1A'}">${n}</div>`; }); }
+  if (i === 6) { h += peep(op + 'peep-64.svg', -6, 170, 150, 'background:#fff;border-radius:50% 50% 0 0;'); h += phone('assets/screens/player.png', 128, 150, 'rotate(6deg)', 74, 156); }
+  if (i === 7) { h += `<div style="position:absolute;left:0;right:0;top:150px;display:flex;justify-content:center;align-items:center;gap:8px;z-index:5">${pillsSVG(44, ink === '#FFFFFF' ? '#FFFFFF' : '#1C1C1A', P === PAL.A ? '#EFEFEA' : '#D8C513', 0.9)}<span style="font:700 30px Brand;color:${ink === '#FFFFFF' ? '#FFFFFF' : '#1C1C1A'};letter-spacing:1px">THRUM</span></div>
+    <div style="position:absolute;left:0;right:0;top:214px;text-align:center;font:600 13px Brand;color:${ink}">Coming soon to Android.</div>
+    <div style="position:absolute;left:0;right:0;bottom:16px;text-align:center;font:8px Plex;color:${ink};opacity:.7">Needs a phone whose vibration motor<br>can change strength.</div>`; }
+  return h + '</div>';
+}
+
+const cols = document.getElementById('cols');
+let html = '<div></div>' + SHOTS.map(([t, b, vo, d, mv, tr], i) => `<div class="shot"><span class="n">${i + 1}</span><span class="b">${b}</span><div class="t">${t}</div><div class="vo">${vo}</div><div>${d}</div><div class="mv">${mv}</div><div class="tr">→ ${tr}</div></div>`).join('');
+for (const k of ['A', 'B', 'C']) { const P = PAL[k]; html += `<div class="rowlab">${P.name}<small>${P.note}</small></div>` + SHOTS.map((_, i) => frame(i, P)).join(''); }
+cols.innerHTML = html;
+</script></body></html>
