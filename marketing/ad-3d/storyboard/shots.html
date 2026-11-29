@@ -1,0 +1,533 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Thrum 3D Shots Lookdev</title>
+<style>
+  html, body { margin: 0; background: #070709; overflow: hidden; width: 100vw; height: 100vh; }
+  canvas { display: block; width: 100%; height: 100%; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "../vendor/three.module.js",
+    "three/addons/": "../vendor/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const W = 1280, H = 720;
+const cv = document.getElementById('c');
+cv.width = W; cv.height = H;
+
+const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true, alpha: true });
+renderer.setSize(W, H, false);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.35;
+
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.05).texture;
+
+const camera = new THREE.PerspectiveCamera(30, W / H, 0.01, 50);
+
+// High-contrast, bright, vibrant cinematic lighting
+const keyLight = new THREE.DirectionalLight(0xFFD670, 4.0); // Intense warm gold key
+keyLight.position.set(-2, 3, 3);
+scene.add(keyLight);
+
+const rimLight = new THREE.DirectionalLight(0x00F0FF, 4.5); // Electric cyan rim
+rimLight.position.set(3, 1.5, -2);
+scene.add(rimLight);
+
+const magentaFill = new THREE.DirectionalLight(0xFF007F, 2.5); // Vibrant magenta fill
+magentaFill.position.set(-2.5, -1.5, -2);
+scene.add(magentaFill);
+
+const ambient = new THREE.AmbientLight(0x202235, 1.4);
+scene.add(ambient);
+
+// Background gradient plane with bright electric glow
+const bgGeo = new THREE.PlaneGeometry(32, 22);
+const bgMat = new THREE.ShaderMaterial({
+  uniforms: {
+    colorA: { value: new THREE.Color(0x181B34) }, // Deep electric indigo
+    colorB: { value: new THREE.Color(0x06070B) },
+    cyanGlow: { value: new THREE.Color(0x005577) },
+    goldGlow: { value: new THREE.Color(0x553308) }
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+  `,
+  fragmentShader: `
+    uniform vec3 colorA; uniform vec3 colorB; uniform vec3 cyanGlow; uniform vec3 goldGlow;
+    varying vec2 vUv;
+    void main() {
+      vec3 col = mix(colorA, colorB, vUv.y);
+      float dCyan = distance(vUv, vec2(0.85, 0.75));
+      float dGold = distance(vUv, vec2(0.15, 0.25));
+      col += cyanGlow * (1.0 - smoothstep(0.0, 0.65, dCyan)) * 1.0;
+      col += goldGlow * (1.0 - smoothstep(0.0, 0.65, dGold)) * 1.0;
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `,
+  depthWrite: false
+});
+const bgMesh = new THREE.Mesh(bgGeo, bgMat);
+bgMesh.position.z = -8;
+scene.add(bgMesh);
+
+const loader = new GLTFLoader();
+
+function fitModel(model, targetSize = 1.0) {
+  const box = new THREE.Box3().setFromObject(model);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const maxDim = Math.max(size.x, size.y, size.z);
+  const scale = targetSize / maxDim;
+  model.position.sub(center.multiplyScalar(scale));
+  model.scale.setScalar(scale);
+  const group = new THREE.Group();
+  group.add(model);
+  return group;
+}
+
+// Draw Thrum UI onto a CanvasTexture
+function createScreenTexture(title, subtitle, type = 'welcome') {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 1080;
+  const g = c.getContext('2d');
+
+  g.fillStyle = '#0E0E14';
+  g.fillRect(0, 0, 512, 1080);
+
+  // Status bar
+  g.fillStyle = '#FFFFFF';
+  g.font = '600 24px sans-serif';
+  g.fillText('9:41', 36, 52);
+
+  // Header
+  g.fillStyle = '#EAEAEA';
+  g.font = '600 32px sans-serif';
+  g.fillText(title, 36, 120);
+
+  g.fillStyle = '#D6A33D';
+  g.font = '400 22px sans-serif';
+  g.fillText(subtitle, 36, 160);
+
+  if (type === 'welcome') {
+    const hs = [0.45, 0.75, 1.0, 0.75, 0.45];
+    hs.forEach((h, i) => {
+      g.fillStyle = (i === 2) ? '#FFD23F' : '#FFFFFF';
+      const bw = 24, bh = 50 + h * 90;
+      const x = 160 + i * 40, y = 380 - bh / 2;
+      g.beginPath();
+      g.roundRect(x, y, bw, bh, 12);
+      g.fill();
+    });
+
+    g.fillStyle = '#FFFFFF';
+    g.font = '700 48px sans-serif';
+    g.textAlign = 'center';
+    g.fillText('THRUM', 256, 520);
+
+    g.fillStyle = '#00F0FF';
+    g.font = '500 24px sans-serif';
+    g.fillText('Feel every beat.', 256, 565);
+
+    g.strokeStyle = '#FFD23F';
+    g.lineWidth = 4;
+    g.beginPath();
+    for (let x = 40; x <= 472; x += 10) {
+      const y = 720 + Math.sin(x * 0.04) * 35;
+      if (x === 40) g.moveTo(x, y); else g.lineTo(x, y);
+    }
+    g.stroke();
+  } else if (type === 'tuning') {
+    ['CRISP', 'FULL ★', 'STRONG'].forEach((name, i) => {
+      const y = 240 + i * 160;
+      g.fillStyle = (i === 1) ? 'rgba(255, 210, 63, 0.2)' : '#181822';
+      g.strokeStyle = (i === 1) ? '#FFD23F' : '#333344';
+      g.lineWidth = (i === 1) ? 3 : 1.5;
+      g.beginPath();
+      g.roundRect(36, y, 440, 130, 16);
+      g.fill();
+      g.stroke();
+
+      g.fillStyle = (i === 1) ? '#FFD23F' : '#FFFFFF';
+      g.font = '700 30px sans-serif';
+      g.textAlign = 'left';
+      g.fillText(name, 60, y + 55);
+
+      g.fillStyle = '#A8A8B4';
+      g.font = '400 18px sans-serif';
+      g.fillText(i === 0 ? 'Sharp defined clicks' : i === 1 ? 'Rich tactile harmonics' : 'Deep resonant motor power', 60, y + 95);
+    });
+  } else if (type === 'player') {
+    g.fillStyle = '#1D1E2C';
+    g.beginPath();
+    g.roundRect(56, 220, 400, 400, 24);
+    g.fill();
+
+    g.strokeStyle = '#00F0FF';
+    g.lineWidth = 5;
+    g.beginPath();
+    for (let x = 80; x <= 430; x += 8) {
+      const y = 420 + Math.sin(x * 0.05) * 60;
+      if (x === 80) g.moveTo(x, y); else g.lineTo(x, y);
+    }
+    g.stroke();
+
+    g.fillStyle = '#FFFFFF';
+    g.font = '700 36px sans-serif';
+    g.textAlign = 'center';
+    g.fillText('Midnight Pulse', 256, 680);
+
+    g.fillStyle = '#FFD23F';
+    g.font = '500 24px sans-serif';
+    g.fillText('♪ Haptics Armed · Full', 256, 725);
+  } else if (type === 'call') {
+    g.fillStyle = '#A0A09B';
+    g.font = '500 26px sans-serif';
+    g.textAlign = 'center';
+    g.fillText('INCOMING CALL', 256, 260);
+
+    g.fillStyle = '#FFFFFF';
+    g.font = '700 48px sans-serif';
+    g.fillText('Sarah Jenkins', 256, 330);
+
+    g.fillStyle = '#00F0FF';
+    g.font = '500 24px sans-serif';
+    g.fillText('♪ Vibrating to "Midnight Pulse"', 256, 380);
+
+    g.strokeStyle = '#FFD23F';
+    g.lineWidth = 6;
+    g.beginPath();
+    for (let x = 60; x <= 452; x += 10) {
+      const y = 540 + Math.sin(x * 0.06) * 50;
+      if (x === 60) g.moveTo(x, y); else g.lineTo(x, y);
+    }
+    g.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.flipY = true;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function createRealisticSoundWave() {
+  const g = new THREE.Group();
+  const curvePoints = [];
+  for (let i = 0; i <= 60; i++) {
+    const t = (i / 60) * 8 - 4;
+    const y = Math.sin(t * 1.5) * 0.75 + Math.sin(t * 3.2) * 0.35;
+    const z = Math.cos(t * 1.2) * 0.4;
+    curvePoints.push(new THREE.Vector3(t, y, z));
+  }
+  const curve = new THREE.CatmullRomCurve3(curvePoints);
+  const tubeGeo = new THREE.TubeGeometry(curve, 120, 0.08, 16, false);
+  const tubeMat = new THREE.MeshStandardMaterial({
+    color: 0xFFA500,
+    emissive: 0xFF5500,
+    emissiveIntensity: 0.65,
+    metalness: 0.8,
+    roughness: 0.2
+  });
+  g.add(new THREE.Mesh(tubeGeo, tubeMat));
+
+  const curve2Points = [];
+  for (let i = 0; i <= 60; i++) {
+    const t = (i / 60) * 8 - 4;
+    const y = Math.cos(t * 1.8) * 0.55 + Math.sin(t * 4.0) * 0.2;
+    const z = Math.sin(t * 1.5) * 0.5;
+    curve2Points.push(new THREE.Vector3(t, y, z));
+  }
+  const curve2 = new THREE.CatmullRomCurve3(curve2Points);
+  const tube2Geo = new THREE.TubeGeometry(curve2, 120, 0.05, 16, false);
+  const tube2Mat = new THREE.MeshStandardMaterial({
+    color: 0x00F0FF,
+    emissive: 0x0088FF,
+    emissiveIntensity: 0.7,
+    metalness: 0.9,
+    roughness: 0.15
+  });
+  g.add(new THREE.Mesh(tube2Geo, tube2Mat));
+
+  const count = 4000;
+  const pGeo = new THREE.BufferGeometry();
+  const pPos = new Float32Array(count * 3);
+  const pCol = new Float32Array(count * 3);
+  const cGold = new THREE.Color(0xFFD23F);
+  const cCyan = new THREE.Color(0x00F0FF);
+  const cPink = new THREE.Color(0xFF007F);
+
+  for (let i = 0; i < count; i++) {
+    const u = (i / count) * 8.5 - 4.25;
+    const y = Math.sin(u * 1.6) * 0.7 + (Math.random() - 0.5) * 0.45;
+    const z = Math.cos(u * 1.3) * 0.4 + (Math.random() - 0.5) * 0.55;
+    pPos[i * 3] = u;
+    pPos[i * 3 + 1] = y;
+    pPos[i * 3 + 2] = z;
+
+    const t = (u + 4.25) / 8.5;
+    const col = (t < 0.5) ? cGold.clone().lerp(cCyan, t * 2) : cCyan.clone().lerp(cPink, (t - 0.5) * 2);
+    pCol[i * 3] = col.r;
+    pCol[i * 3 + 1] = col.g;
+    pCol[i * 3 + 2] = col.b;
+  }
+  pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+  pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+  const pMat = new THREE.PointsMaterial({
+    size: 0.045,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.92,
+    blending: THREE.AdditiveBlending
+  });
+  g.add(new THREE.Points(pGeo, pMat));
+  return g;
+}
+
+function createRealisticRings(radius = 1.0, count = 4, tiltX = Math.PI / 3) {
+  const g = new THREE.Group();
+  for (let i = 0; i < count; i++) {
+    const r = radius * (1 + i * 0.38);
+    const ringGeo = new THREE.TorusGeometry(r, 0.022, 24, 120);
+    const ringMat = new THREE.MeshStandardMaterial({
+      color: (i % 2 === 0) ? 0xFFD23F : 0x00F0FF,
+      emissive: (i % 2 === 0) ? 0xFFA500 : 0x00AAFF,
+      emissiveIntensity: 0.85 - i * 0.15,
+      metalness: 0.8,
+      roughness: 0.2,
+      transparent: true,
+      opacity: 0.9 - i * 0.15
+    });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.rotation.x = tiltX;
+    g.add(ring);
+  }
+  return g;
+}
+
+// Preload models
+window.models = {};
+try {
+  const [headsetGltf, subGltf, phoneGltf, handGltf] = await Promise.all([
+    loader.loadAsync('../assets/headphones_skullcandy_crusher_wireless.glb'),
+    loader.loadAsync('../assets/home_subwoofer.glb'),
+    loader.loadAsync('../assets/google_pixel_7_pro.glb'),
+    loader.loadAsync('../assets/phone_in_hand.glb')
+  ]);
+  window.models.headset = headsetGltf.scene;
+  window.models.subwoofer = subGltf.scene;
+  window.models.phone = phoneGltf.scene;
+  window.models.phoneInHand = handGltf.scene;
+  console.log('All models preloaded successfully!');
+} catch (e) {
+  console.error('Model load error:', e);
+}
+
+function setPhoneScreen(phoneModel, tex) {
+  phoneModel.traverse(o => {
+    if (o.isMesh) {
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      mats.forEach((m) => {
+        if (/^Screen$|^Material\.002$/i.test(m.name)) {
+          o.material = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
+        }
+      });
+    }
+  });
+}
+
+function clearStage() {
+  const toRemove = [];
+  scene.children.forEach(c => {
+    if (c !== keyLight && c !== rimLight && c !== magentaFill && c !== ambient && c !== bgMesh) {
+      toRemove.push(c);
+    }
+  });
+  toRemove.forEach(c => scene.remove(c));
+}
+
+window.renderShot = function(shotNum) {
+  clearStage();
+
+  if (shotNum === 1) {
+    camera.position.set(0, 0, 3.0);
+    camera.lookAt(0, 0, 0);
+
+    const wave = createRealisticSoundWave();
+    scene.add(wave);
+
+    const rings = createRealisticRings(0.35, 3, Math.PI / 4);
+    scene.add(rings);
+  }
+  else if (shotNum === 2) {
+    camera.position.set(0.25, 0.15, 1.75);
+    camera.lookAt(0, 0, 0);
+
+    const m = fitModel(window.models.headset.clone(), 1.15);
+    m.rotation.set(0.25, -0.6, 0.12);
+    scene.add(m);
+
+    const wave = createRealisticSoundWave();
+    wave.scale.set(0.42, 0.42, 0.42);
+    wave.rotation.z = Math.PI / 5;
+    scene.add(wave);
+  }
+  else if (shotNum === 3) {
+    camera.position.set(0.05, 0.08, 1.6);
+    camera.lookAt(0, 0.05, 0);
+
+    const sub = window.models.subwoofer.clone();
+    const m = fitModel(sub, 1.15);
+    m.rotation.set(0.05, Math.PI / 2 + 0.35, 0);
+    scene.add(m);
+
+    // Glowing bass pulse rings erupting from the cone
+    const rings = createRealisticRings(0.42, 4, Math.PI / 2);
+    rings.position.set(0, 0.05, 0.35);
+    scene.add(rings);
+  }
+  else if (shotNum === 4) {
+    camera.position.set(0, 0, 1.65);
+    camera.lookAt(0, 0, 0);
+
+    const p = window.models.phone.clone();
+    const tex = createScreenTexture('Welcome', 'Feel the difference', 'welcome');
+    setPhoneScreen(p, tex);
+
+    const m = fitModel(p, 1.05);
+    m.rotation.set(0.12, -0.32, 0.04);
+    scene.add(m);
+
+    const rings = createRealisticRings(0.55, 3, Math.PI / 3);
+    rings.position.set(0, 0, 0.1);
+    scene.add(rings);
+  }
+  else if (shotNum === 5) {
+    camera.position.set(0, 0, 1.75);
+    camera.lookAt(0, 0, 0);
+
+    const p = window.models.phone.clone();
+    const tex = createScreenTexture('Tuning', 'Choose your feel', 'tuning');
+    setPhoneScreen(p, tex);
+
+    const m = fitModel(p, 0.95);
+    m.rotation.set(0.08, -0.18, 0);
+    scene.add(m);
+
+    const cardGeo = new THREE.PlaneGeometry(0.5, 0.28);
+    const c1 = new THREE.Mesh(cardGeo, new THREE.MeshPhysicalMaterial({
+      color: 0xFFD23F, roughness: 0.1, transmission: 0.9, transparent: true, opacity: 0.75, emissive: 0x442A00
+    }));
+    c1.position.set(-0.62, 0.25, 0.25); c1.rotation.y = 0.35; scene.add(c1);
+
+    const c2 = new THREE.Mesh(cardGeo, new THREE.MeshPhysicalMaterial({
+      color: 0x00F0FF, roughness: 0.1, transmission: 0.9, transparent: true, opacity: 0.75, emissive: 0x003344
+    }));
+    c2.position.set(0.62, 0.18, 0.25); c2.rotation.y = -0.35; scene.add(c2);
+
+    const c3 = new THREE.Mesh(cardGeo, new THREE.MeshPhysicalMaterial({
+      color: 0xFF007F, roughness: 0.1, transmission: 0.9, transparent: true, opacity: 0.75, emissive: 0x440022
+    }));
+    c3.position.set(-0.55, -0.26, 0.3); c3.rotation.y = 0.3; scene.add(c3);
+  }
+  else if (shotNum === 6) {
+    // SHOT 6: The Human Connection - 3D model holding the phone in hand
+    camera.position.set(-0.15, 0.42, 1.25);
+    camera.lookAt(-0.05, 0.35, 0);
+
+    const h = fitModel(window.models.phoneInHand.clone(), 1.55);
+    h.position.set(0.08, -0.15, 0);
+    h.rotation.set(0.12, -0.42, 0.05);
+    scene.add(h);
+
+    // Glowing tactile rings radiating from phone in his hand
+    const rings = createRealisticRings(0.24, 3, Math.PI / 4);
+    rings.position.set(-0.05, 0.35, 0.25);
+    scene.add(rings);
+  }
+  else if (shotNum === 7) {
+    camera.position.set(0, 0, 1.65);
+    camera.lookAt(0, 0, 0);
+
+    const p = window.models.phone.clone();
+    const tex = createScreenTexture('Phone', 'Call Haptics', 'call');
+    setPhoneScreen(p, tex);
+
+    const m = fitModel(p, 1.0);
+    m.rotation.set(0.1, -0.25, 0);
+    scene.add(m);
+
+    // 3D Glowing Privacy Shield
+    const shieldShape = new THREE.Shape();
+    shieldShape.moveTo(0, 0.3);
+    shieldShape.lineTo(0.24, 0.22);
+    shieldShape.lineTo(0.22, -0.06);
+    shieldShape.quadraticCurveTo(0.15, -0.25, 0, -0.32);
+    shieldShape.quadraticCurveTo(-0.15, -0.25, -0.22, -0.06);
+    shieldShape.lineTo(-0.24, 0.22);
+    shieldShape.closePath();
+
+    const shieldGeo = new THREE.ExtrudeGeometry(shieldShape, { depth: 0.04, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 3 });
+    const shieldMat = new THREE.MeshStandardMaterial({
+      color: 0x00F0FF, emissive: 0x0088FF, emissiveIntensity: 0.8, metalness: 0.8, roughness: 0.2
+    });
+    const shield = new THREE.Mesh(shieldGeo, shieldMat);
+    shield.position.set(-0.58, 0.12, 0.2);
+    shield.rotation.y = 0.3;
+    scene.add(shield);
+
+    const rings = createRealisticRings(0.5, 3, Math.PI / 3);
+    rings.position.set(0, 0, 0.1);
+    scene.add(rings);
+  }
+  else if (shotNum === 8) {
+    camera.position.set(0, 0.15, 2.1);
+    camera.lookAt(0, 0.15, 0);
+
+    const pillGroup = new THREE.Group();
+    const hs = [0.45, 0.75, 1.0, 0.75, 0.45];
+    hs.forEach((h, i) => {
+      const geo = new THREE.CapsuleGeometry(0.07, h * 0.55, 24, 36);
+      const isMid = (i === 2);
+      const mat = new THREE.MeshStandardMaterial({
+        color: isMid ? 0xFFD23F : 0xFFFFFF,
+        emissive: isMid ? 0xFFA500 : 0x222233,
+        emissiveIntensity: isMid ? 0.8 : 0.2,
+        metalness: 0.95,
+        roughness: 0.12
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.x = (i - 2) * 0.22;
+      pillGroup.add(mesh);
+    });
+    pillGroup.position.set(0, 0.15, 0);
+    scene.add(pillGroup);
+
+    const rings = createRealisticRings(0.75, 3, 0);
+    rings.position.set(0, 0.15, -0.1);
+    scene.add(rings);
+  }
+
+  renderer.render(scene, camera);
+  return cv.toDataURL('image/png');
+};
+
+window.ready = true;
+</script>
+</body>
+</html>
